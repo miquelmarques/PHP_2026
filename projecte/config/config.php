@@ -391,3 +391,48 @@ function Delete_Activity($id_activitat, $id_usuari) {
   mysqli_stmt_close($stmt);
   return $ok;
 }
+
+# funcions d'administració de competicions
+
+function Get_AllCompetitions() {
+  global $conn;
+  $sql = "SELECT *, DATE_FORMAT(data, '%d/%m/%Y') AS data_fmt, DATE_FORMAT(data, '%H:%i') AS hora,
+                 DATE_FORMAT(data, '%Y-%m-%dT%H:%i') AS data_input
+          FROM competicio ORDER BY data";
+  $result = mysqli_query($conn, $sql);
+  return mysqli_fetch_all($result, MYSQLI_ASSOC);
+}
+
+function New_Competition($nom, $data_sql, $ubicacio, $distancia, $tipus) {
+  global $conn;
+  $sql = "INSERT INTO competicio (nom, data, ubicacio, distancia_km, tipus) VALUES (?, ?, ?, ?, ?)";
+  $stmt = mysqli_prepare($conn, $sql);
+  mysqli_stmt_bind_param($stmt, "sssds", $nom, $data_sql, $ubicacio, $distancia, $tipus);
+  $ok = mysqli_stmt_execute($stmt);
+  mysqli_stmt_close($stmt);
+  return $ok;
+}
+
+function Update_Competition($id_competicio, $nom, $data_sql, $ubicacio, $distancia, $tipus) {
+  global $conn;
+  $sql = "UPDATE competicio SET nom = ?, data = ?, ubicacio = ?, distancia_km = ?, tipus = ? WHERE id_competicio = ?";
+  $stmt = mysqli_prepare($conn, $sql);
+  mysqli_stmt_bind_param($stmt, "sssdsi", $nom, $data_sql, $ubicacio, $distancia, $tipus, $id_competicio);
+  $ok = mysqli_stmt_execute($stmt);
+  mysqli_stmt_close($stmt);
+  return $ok;
+}
+
+function Is_Admin() {
+  # Retorna true si l'usuari amb sessió iniciada té rol d'administrador
+  global $conn;
+  if (session_status() === PHP_SESSION_NONE) session_start();
+  if (!isset($_SESSION['user'])) return false;
+  $stmt = mysqli_prepare($conn, "SELECT rol FROM usuari WHERE id_usuari = ?");
+  mysqli_stmt_bind_param($stmt, "i", $_SESSION['user']);
+  mysqli_stmt_execute($stmt);
+  mysqli_stmt_bind_result($stmt, $rol);
+  $ok = mysqli_stmt_fetch($stmt) && in_array(strtolower(trim($rol)), ['admin', 'administrador'], true);
+  mysqli_stmt_close($stmt);
+  return $ok;
+}

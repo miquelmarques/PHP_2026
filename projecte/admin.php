@@ -1,3 +1,68 @@
+<?php
+include_once("includes/header.php");
+include_once("config/config.php");
+
+$user = get_UserInfo();
+if (!$user || !Is_Admin()) {
+    header("Location: index.php");
+    exit;
+}
+
+$tipus_valids = ['Ruta' => 'Ruta', 'Pista' => 'Pista', 'Cros' => 'Cros (XC)', 'Trail' => 'Trail'];
+$missatge = null;
+$error = null;
+
+// Valida les dades del formulari de competició; retorna un array de dades o un missatge d'error
+function validar_competicio($tipus_valids) {
+    $nom = trim($_POST['nom'] ?? '');
+    $data = trim($_POST['data'] ?? '');
+    $ubicacio = trim($_POST['ubicacio'] ?? '');
+    $distancia = ($_POST['distancia_km'] ?? '') === '' ? null : (float) $_POST['distancia_km'];
+    $tipus = $_POST['tipus'] ?? '';
+    $dt = DateTime::createFromFormat('Y-m-d\TH:i', $data);
+    if ($nom === '' || mb_strlen($nom) > 150) return "El nom és obligatori (màxim 150 caràcters).";
+    if (!$dt) return "La data no és vàlida.";
+    if (!isset($tipus_valids[$tipus])) return "El tipus de prova no és vàlid.";
+    if ($distancia !== null && $distancia < 0) return "La distància no pot ser negativa.";
+    return [$nom, $dt->format('Y-m-d H:i:s'), $ubicacio === '' ? null : $ubicacio, $distancia, $tipus];
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $accio = $_POST['accio'] ?? '';
+    if ($accio === 'afegir_competicio' || $accio === 'modificar_competicio') {
+        $dades = validar_competicio($tipus_valids);
+        if (is_string($dades)) {
+            $error = $dades;
+        } elseif ($accio === 'afegir_competicio') {
+            if (New_Competition(...$dades)) {
+                header("Location: admin.php?ok=afegida#competicions");
+                exit;
+            }
+            $error = "No s'ha pogut afegir la competició.";
+        } else {
+            $id = (int) ($_POST['id_competicio'] ?? 0);
+            if ($id > 0 && Update_Competition($id, ...$dades)) {
+                header("Location: admin.php?ok=modificada#competicions");
+                exit;
+            }
+            $error = "No s'ha pogut modificar la competició.";
+        }
+    }
+}
+
+if (($_GET['ok'] ?? '') === 'afegida') $missatge = "La competició s'ha afegit correctament.";
+if (($_GET['ok'] ?? '') === 'modificada') $missatge = "La competició s'ha modificat correctament.";
+
+$competicions = Get_AllCompetitions();
+$editar = null;
+if (isset($_GET['editar'])) {
+    foreach ($competicions as $c) {
+        if ((int) $c['id_competicio'] === (int) $_GET['editar']) { $editar = $c; break; }
+    }
+}
+
+function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
+?>
 <!DOCTYPE html>
 <html lang="ca">
 
@@ -50,10 +115,12 @@
                 <a href="#nova-competicio" class="button small">Afegir competició</a>
             </nav>
 
-            <!-- Missatge de resultat (el PHP hi imprimirà el text) -->
-            <div class="notice success" role="status">
-                <p>El rol de <b>anna.serra</b> s'ha canviat a <b>admin</b>.</p>
-            </div>
+            <?php if ($missatge): ?>
+            <div class="notice success" role="status"><p><?= h($missatge) ?></p></div>
+            <?php endif; ?>
+            <?php if ($error): ?>
+            <div class="notice error" role="alert"><p><?= h($error) ?></p></div>
+            <?php endif; ?>
 
             <!-- ===== USUARIS: canvi de rol ===== -->
             <article class="post" id="usuaris">
@@ -200,7 +267,7 @@
                     </div>
                     <div class="meta">
                         <span class="published">Temporada 2026</span>
-                        <span class="author"><span class="name">Proves <b>24</b></span></span>
+                        <span class="author"><span class="name">Proves <b><?= count($competicions) ?></b></span></span>
                     </div>
                 </header>
 
@@ -216,126 +283,76 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr class="editing">
-                                <td class="date-cell">22/11/2026<span class="sub">09:00</span></td>
+                            <?php if (!$competicions): ?>
+                            <tr><td colspan="5">Encara no hi ha cap competició.</td></tr>
+                            <?php endif; ?>
+                            <?php foreach ($competicions as $c):
+                                $id = (int) $c['id_competicio'];
+                                $actiu = $editar && (int) $editar['id_competicio'] === $id; ?>
+                            <tr<?= $actiu ? ' class="editing"' : '' ?>>
+                                <td class="date-cell"><?= h($c['data_fmt']) ?><span class="sub"><?= h($c['hora']) ?></span></td>
                                 <td>
-                                    <strong>Mitja Marató de Barcelona</strong>
-                                    <span class="sub">Barcelona</span>
+                                    <strong><?= h($c['nom']) ?></strong>
+                                    <span class="sub"><?= h($c['ubicacio'] ?? '') ?></span>
                                 </td>
-                                <td class="hide-sm"><span class="tag">Ruta</span></td>
-                                <td class="num hide-sm">21,10</td>
+                                <td class="hide-sm"><span class="tag"><?= h($c['tipus']) ?></span></td>
+                                <td class="num hide-sm"><?= $c['distancia_km'] !== null ? number_format((float) $c['distancia_km'], 2, ',', '.') : '—' ?></td>
                                 <td class="num">
                                     <div class="row-actions">
-                                        <a href="admin.php?editar=1#editar-competicio" class="button small primary">Editant</a>
+                                        <a href="admin.php?editar=<?= $id ?>#editar-competicio" class="button small<?= $actiu ? ' primary' : '' ?>"><?= $actiu ? 'Editant' : 'Editar' ?></a>
                                         <form method="post" action="admin.php#competicions">
                                             <input type="hidden" name="accio" value="eliminar_competicio">
-                                            <input type="hidden" name="id_competicio" value="1">
+                                            <input type="hidden" name="id_competicio" value="<?= $id ?>">
                                             <button type="submit" class="button small danger">Eliminar</button>
                                         </form>
                                     </div>
                                 </td>
                             </tr>
-                            <tr>
-                                <td class="date-cell">06/12/2026<span class="sub">10:00</span></td>
-                                <td>
-                                    <strong>10K de Girona</strong>
-                                    <span class="sub">Girona</span>
-                                </td>
-                                <td class="hide-sm"><span class="tag">Ruta</span></td>
-                                <td class="num hide-sm">10,00</td>
-                                <td class="num">
-                                    <div class="row-actions">
-                                        <a href="admin.php?editar=2#editar-competicio" class="button small">Editar</a>
-                                        <form method="post" action="admin.php#competicions">
-                                            <input type="hidden" name="accio" value="eliminar_competicio">
-                                            <input type="hidden" name="id_competicio" value="2">
-                                            <button type="submit" class="button small danger">Eliminar</button>
-                                        </form>
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td class="date-cell">13/12/2026<span class="sub">08:30</span></td>
-                                <td>
-                                    <strong>Trail del Montseny</strong>
-                                    <span class="sub">Sant Celoni</span>
-                                </td>
-                                <td class="hide-sm"><span class="tag">Trail</span></td>
-                                <td class="num hide-sm">27,50</td>
-                                <td class="num">
-                                    <div class="row-actions">
-                                        <a href="admin.php?editar=3#editar-competicio" class="button small">Editar</a>
-                                        <form method="post" action="admin.php#competicions">
-                                            <input type="hidden" name="accio" value="eliminar_competicio">
-                                            <input type="hidden" name="id_competicio" value="3">
-                                            <button type="submit" class="button small danger">Eliminar</button>
-                                        </form>
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td class="date-cell">10/01/2027<span class="sub">11:00</span></td>
-                                <td>
-                                    <strong>Cros de Granollers</strong>
-                                    <span class="sub">Granollers</span>
-                                </td>
-                                <td class="hide-sm"><span class="tag">Cros</span></td>
-                                <td class="num hide-sm">8,00</td>
-                                <td class="num">
-                                    <div class="row-actions">
-                                        <a href="admin.php?editar=4#editar-competicio" class="button small">Editar</a>
-                                        <form method="post" action="admin.php#competicions">
-                                            <input type="hidden" name="accio" value="eliminar_competicio">
-                                            <input type="hidden" name="id_competicio" value="4">
-                                            <button type="submit" class="button small danger">Eliminar</button>
-                                        </form>
-                                    </div>
-                                </td>
-                            </tr>
+                            <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
             </article>
 
             <!-- ===== EDITAR COMPETICIÓ (apareix quan es clica "Editar") ===== -->
+            <?php if ($editar): ?>
             <article class="post edit-panel" id="editar-competicio">
                 <header>
                     <div class="title">
                         <h2>Modificar competició</h2>
-                        <p>Mitja Marató de Barcelona</p>
+                        <p><?= h($editar['nom']) ?></p>
                     </div>
                     <div class="meta">
-                        <span class="published">ID #1</span>
+                        <span class="published">ID #<?= (int) $editar['id_competicio'] ?></span>
                     </div>
                 </header>
 
-                <form method="post" action="admin.php#competicions">
+                <form method="post" action="admin.php?editar=<?= (int) $editar['id_competicio'] ?>#editar-competicio">
                     <input type="hidden" name="accio" value="modificar_competicio">
-                    <input type="hidden" name="id_competicio" value="1">
+                    <input type="hidden" name="id_competicio" value="<?= (int) $editar['id_competicio'] ?>">
                     <div class="fields">
                         <div class="field full">
                             <label for="edit-nom">Nom de la prova</label>
-                            <input type="text" id="edit-nom" name="nom" maxlength="150" value="Mitja Marató de Barcelona" required>
+                            <input type="text" id="edit-nom" name="nom" maxlength="150" value="<?= h($editar['nom']) ?>" required>
                         </div>
                         <div class="field">
                             <label for="edit-data">Data i hora</label>
-                            <input type="datetime-local" id="edit-data" name="data" value="2026-11-22T09:00" required>
+                            <input type="datetime-local" id="edit-data" name="data" value="<?= h($editar['data_input']) ?>" required>
                         </div>
                         <div class="field">
                             <label for="edit-ubicacio">Ubicació</label>
-                            <input type="text" id="edit-ubicacio" name="ubicacio" maxlength="150" value="Barcelona">
+                            <input type="text" id="edit-ubicacio" name="ubicacio" maxlength="150" value="<?= h($editar['ubicacio'] ?? '') ?>">
                         </div>
                         <div class="field">
                             <label for="edit-distancia">Distància (km)</label>
-                            <input type="number" id="edit-distancia" name="distancia_km" min="0" step="0.01" value="21.10">
+                            <input type="number" id="edit-distancia" name="distancia_km" min="0" step="0.01" value="<?= h($editar['distancia_km'] ?? '') ?>">
                         </div>
                         <div class="field">
                             <label for="edit-tipus">Tipus</label>
                             <select id="edit-tipus" name="tipus" required>
-                                <option value="Ruta" selected>Ruta</option>
-                                <option value="Pista">Pista</option>
-                                <option value="Cros">Cros (XC)</option>
-                                <option value="Trail">Trail</option>
+                                <?php foreach ($tipus_valids as $val => $etiqueta): ?>
+                                <option value="<?= h($val) ?>"<?= $editar['tipus'] === $val ? ' selected' : '' ?>><?= h($etiqueta) ?></option>
+                                <?php endforeach; ?>
                             </select>
                         </div>
                     </div>
@@ -346,6 +363,7 @@
                     </div>
                 </form>
             </article>
+            <?php endif; ?>
 
             <!-- ===== AFEGIR COMPETICIÓ ===== -->
             <article class="post" id="nova-competicio">
@@ -356,7 +374,7 @@
                     </div>
                 </header>
 
-                <form method="post" action="admin.php#competicions">
+                <form method="post" action="admin.php#nova-competicio">
                     <input type="hidden" name="accio" value="afegir_competicio">
                     <div class="fields">
                         <div class="field full">
@@ -378,10 +396,9 @@
                         <div class="field">
                             <label for="nou-tipus">Tipus</label>
                             <select id="nou-tipus" name="tipus" required>
-                                <option value="Ruta">Ruta</option>
-                                <option value="Pista">Pista</option>
-                                <option value="Cros">Cros (XC)</option>
-                                <option value="Trail">Trail</option>
+                                <?php foreach ($tipus_valids as $val => $etiqueta): ?>
+                                <option value="<?= h($val) ?>"<?= ($_POST['accio'] ?? '') === 'afegir_competicio' && ($_POST['tipus'] ?? '') === $val ? ' selected' : '' ?>><?= h($etiqueta) ?></option>
+                                <?php endforeach; ?>
                             </select>
                         </div>
                     </div>
@@ -420,7 +437,7 @@
                     </div>
                     <div>
                         <dt>Competicions</dt>
-                        <dd>24</dd>
+                        <dd><?= count($competicions) ?></dd>
                     </div>
                     <div>
                         <dt>Inscripcions</dt>

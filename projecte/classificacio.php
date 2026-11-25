@@ -1,3 +1,4 @@
+<?php include_once("config/config.php"); ?>
 <!DOCTYPE html>
 <html lang="ca">
 
@@ -23,6 +24,7 @@
                 <li><a href="calendari.php">Calendari</a></li>
                 <li><a href="resultats.php">Resultats</a></li>
                 <li><a href="classificacio.php" class="active">Classificació</a></li>
+                <?php if (Is_Admin()): ?><li><a href="admin.php">Admin</a></li><?php endif; ?>
             </ul>
         </nav>
         <nav class="main" aria-label="Compte">
