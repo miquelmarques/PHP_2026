@@ -173,7 +173,11 @@ function get_NewestActivites()
   return $var;
 }
   function titleActivity($titol,$hores,$tipus){
-    if(!isset($titol)){
+    $titol = trim((string) $titol);
+    if($titol !== ''){
+      return mb_substr($titol, 0, 25);
+    }
+    {
       if($hores >= 6 && $hores < 12){
         $resultat = "Morning $tipus";
       }elseif($hores >= 12 && $hores < 14){
@@ -211,12 +215,12 @@ function get_NewestActivites()
       mysqli_stmt_bind_param($stmt, "isssid", $user,$titol, $tipus, $data_sql, $durada, $distancia);
       mysqli_stmt_execute($stmt);
       mysqli_stmt_close($stmt);
-      return $error ?: null;
     }
+    return $error ?: null;
   }
 function Get_ActivitiesFromAllUsers($user){
   global $conn;
-  $sql = "SELECT a.id_activitat, a.tipus, a.data, a.durada, a.distancia,
+  $sql = "SELECT a.id_activitat, a.titol, a.tipus, a.data, a.durada, a.distancia,
                u.nom, u.cognoms, u.username
         FROM activitat a
         JOIN usuari u ON u.id_usuari = a.id_usuari
@@ -355,3 +359,35 @@ function Delete_Inscripcio($id_usuari, $id_competicio) {
   return $ok;
 }
 
+# funcions per gestionar activitats ja creades
+function Get_ActivityFromUser($id_activitat, $id_usuari) {
+  global $conn;
+  $sql = "SELECT * FROM activitat WHERE id_activitat = ? AND id_usuari = ?";
+  $stmt = mysqli_prepare($conn, $sql);
+  mysqli_stmt_bind_param($stmt, "ii", $id_activitat, $id_usuari);
+  mysqli_stmt_execute($stmt);
+  $result = mysqli_stmt_get_result($stmt);
+  $activitat = mysqli_fetch_assoc($result);
+  mysqli_stmt_close($stmt);
+  return $activitat;
+}
+
+function Update_Activity($id_activitat, $id_usuari, $titol, $data_sql, $durada, $distancia) {
+  global $conn;
+  $sql = "UPDATE activitat SET titol = ?, data = ?, durada = ?, distancia = ? WHERE id_activitat = ? AND id_usuari = ?";
+  $stmt = mysqli_prepare($conn, $sql);
+  mysqli_stmt_bind_param($stmt, "ssidii", $titol, $data_sql, $durada, $distancia, $id_activitat, $id_usuari);
+  $ok = mysqli_stmt_execute($stmt);
+  mysqli_stmt_close($stmt);
+  return $ok;
+}
+
+function Delete_Activity($id_activitat, $id_usuari) {
+  global $conn;
+  $sql = "DELETE FROM activitat WHERE id_activitat = ? AND id_usuari = ?";
+  $stmt = mysqli_prepare($conn, $sql);
+  mysqli_stmt_bind_param($stmt, "ii", $id_activitat, $id_usuari);
+  $ok = mysqli_stmt_execute($stmt);
+  mysqli_stmt_close($stmt);
+  return $ok;
+}

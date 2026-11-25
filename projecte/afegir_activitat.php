@@ -13,6 +13,7 @@ if (!$user) {
 $username = $user['username'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $titol = $_POST['titol'] ?? '';
     $tipus = $_POST['tipus'];
     $data  = $_POST['data'];
     $dist  = str_replace(',', '.', $_POST['distancia']);
@@ -22,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     
     $durada = $hores * 3600 + $min * 60 + $seg; // es guarda en segons
     $data_sql = str_replace('T', ' ', $data) . ':00';
-    $error=NewActivity($_SESSION['user'],titleActivity($titol,$hores,$tipus),$tipus,$data,$data_sql,$durada,$dist);
+    $error=NewActivity($_SESSION['user'],titleActivity($titol,(int) date('H', strtotime($data)),$tipus),$tipus,$data,$data_sql,$durada,$dist);
     if(!isset($error)){
         header("Location: profile.php");
     }

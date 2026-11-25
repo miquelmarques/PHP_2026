@@ -120,16 +120,15 @@ if ($pb) {
                     $s = $segons % 60;
                     $temps = $h > 0 ? sprintf('%dh%02dm%02ds', $h, $m, $s) : sprintf('%dm%02ds', $m, $s);
                     $dist  = rtrim(rtrim(number_format((float) $a['distancia'], 2, '.', ''), '0'), '.');
-                    $icona = $icones[$a['tipus']] ?? '🏅';
                     $data  = date('d/m/Y H:i', strtotime($a['data']));
                     ?>
                     <div class="activity">
-                        <span class="icon" aria-hidden="true"><?php echo $icona ?></span>
                         <div class="body">
-                            <strong><?php echo $a['tipus'] ?></strong>
-                            <span><?php echo $data ?> · <?php echo $temps ?></span>
+                            <strong><?php echo $a['titol'] ?></strong>
+                            <span><?php echo $a['tipus'] ?> · <?php echo $data ?> · <?php echo $temps ?></span>
                         </div>
                         <span class="distance"><?php echo $dist ?> km</span>
+                        <a href="editar_activitat.php?id=<?php echo $a['id_activitat'] ?>" class="button small">Modificar</a>
                     </div>
                     <?php
                 }

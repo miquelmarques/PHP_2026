@@ -70,8 +70,8 @@ $activitats = Get_ActivitiesFromAllUsers($_SESSION['user']);
             <article class="post feed">
                 <header>
                     <div class="title">
-                        <h2><span class="icon" aria-hidden="true"></span><?php echo htmlspecialchars($a['tipus']) ?></h2>
-                        <p><?php echo date('d/m/Y H:i', strtotime($a['data'])) ?></p>
+                        <h2><span class="icon" aria-hidden="true"></span><?php echo $a['titol'] ?></h2>
+                        <p><?php echo $a['tipus'] ?> · <?php echo date('d/m/Y H:i', strtotime($a['data'])) ?></p>
                     </div>
                     <div class="meta">
                         <span class="author">
