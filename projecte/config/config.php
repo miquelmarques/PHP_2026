@@ -273,7 +273,7 @@ function Get_CalendarByMonth($month, $year, $tipus){
 }
 function Get_CalendarByMonthAll($month, $year){
   global $conn;
-  $sql = "SELECT *, DAY(data) as dia, HOUR(data) as hora FROM competicio WHERE MONTH(data) = ? AND YEAR(data) = ?";
+  $sql = "SELECT *, DAY(data) as dia, HOUR(data) as hora FROM competicio WHERE MONTH(data) = ? AND YEAR(data) = ? ORDER BY data";
   $stmt = mysqli_prepare($conn, $sql);
   mysqli_stmt_bind_param($stmt, "ii", $month, $year);
   mysqli_stmt_execute($stmt);
@@ -285,7 +285,7 @@ function Get_CalendarByMonthAll($month, $year){
 
 function Get_CompetitionsFromUser($id) {
   global $conn;
-  $sql = "SELECT c.*, DAY(c.data) as dia, HOUR(c.data) as hora FROM competicio c JOIN inscripcio i ON c.id_competicio = i.id_competicio WHERE i.id_usuari = ?";
+  $sql = "SELECT c.*, DAY(c.data) as dia, MONTH(c.data) as month FROM competicio c JOIN inscripcio i ON c.id_competicio = i.id_competicio WHERE i.id_usuari = ? LIMIT 2";
   $stmt = mysqli_prepare($conn, $sql);
   mysqli_stmt_bind_param($stmt, "i", $id);
   mysqli_stmt_execute($stmt);
@@ -293,5 +293,65 @@ function Get_CompetitionsFromUser($id) {
   $competition_user = mysqli_fetch_all($result, MYSQLI_ASSOC);
   mysqli_stmt_close($stmt);
   return $competition_user;
+}
+
+function Get_Competition($id_competicio) {
+  # Obtenir informació de la competició
+  global $conn;
+  $sql = "SELECT *, DAY(data) as dia, MONTH(data) as month, DATE_FORMAT(data, '%H:%i') as hora FROM competicio WHERE id_competicio = ?";
+  $stmt = mysqli_prepare($conn, $sql);
+  mysqli_stmt_bind_param($stmt, "i", $id_competicio);
+  mysqli_stmt_execute($stmt);
+  $result = mysqli_stmt_get_result($stmt);
+  $competicio = mysqli_fetch_assoc($result);
+  mysqli_stmt_close($stmt);
+  return $competicio;
+}
+
+function Get_InscripcioIdsFromUser($id_usuari) {
+  # Obtenir inscripcions del usuari per poder comprobar el estat 
+  global $conn;
+  $sql = "SELECT id_competicio FROM inscripcio WHERE id_usuari = ?";
+  $stmt = mysqli_prepare($conn, $sql);
+  mysqli_stmt_bind_param($stmt, "i", $id_usuari);
+  mysqli_stmt_execute($stmt);
+  $result = mysqli_stmt_get_result($stmt);
+  $ids = array_column(mysqli_fetch_all($result, MYSQLI_ASSOC), 'id_competicio');
+  mysqli_stmt_close($stmt);
+  return $ids;
+}
+
+function Is_UserInscrit($id_usuari, $id_competicio) {
+  # verifica si el usuari esta inscrit a una competició 
+  global $conn;
+  $sql = "SELECT 1 FROM inscripcio WHERE id_usuari = ? AND id_competicio = ?";
+  $stmt = mysqli_prepare($conn, $sql);
+  mysqli_stmt_bind_param($stmt, "ii", $id_usuari, $id_competicio);
+  mysqli_stmt_execute($stmt);
+  $result = mysqli_stmt_get_result($stmt);
+  $inscrit = mysqli_num_rows($result) > 0;
+  mysqli_stmt_close($stmt);
+  return $inscrit;
+}
+
+function New_Inscripcio($id_usuari, $id_competicio) {
+  # Insereix una inscripció
+  global $conn;
+  $sql = "INSERT INTO inscripcio (id_usuari, id_competicio) VALUES (?, ?)";
+  $stmt = mysqli_prepare($conn, $sql);
+  mysqli_stmt_bind_param($stmt, "ii", $id_usuari, $id_competicio);
+  $ok = mysqli_stmt_execute($stmt);
+  mysqli_stmt_close($stmt);
+  return $ok;
+}
+
+function Delete_Inscripcio($id_usuari, $id_competicio) {
+  global $conn;
+  $sql = "DELETE FROM inscripcio WHERE id_usuari = ? AND id_competicio = ?";
+  $stmt = mysqli_prepare($conn, $sql);
+  mysqli_stmt_bind_param($stmt, "ii", $id_usuari, $id_competicio);
+  $ok = mysqli_stmt_execute($stmt);
+  mysqli_stmt_close($stmt);
+  return $ok;
 }
 
