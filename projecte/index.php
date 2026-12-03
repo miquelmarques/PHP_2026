@@ -1,13 +1,11 @@
 <?php
-session_start();
-include_once("config/config.php");
-$comp = get_CompetitionInfo();
-$activitats = Get_ActivitiesRecentActivities();
-if(isset($_SESSION['user'])){
-    $user = get_UserInfo();
-    $username = $user['username'];
-}
+require_once __DIR__ . '/bootstrap.php';
 
+$comp = $app->competicioQuery()->properes(2);
+$activitats = $app->activitatQuery()->recentsGlobal(5);
+if ($auth->isLogged()) {
+    $username = $app->usuariQuery()->perfil($auth->userId())['username'];
+}
 ?>
 <!DOCTYPE html>
 <html lang="ca">
@@ -34,14 +32,14 @@ if(isset($_SESSION['user'])){
                 <li><a href="calendari.php">Calendari</a></li>
                 <li><a href="resultats.php">Resultats</a></li>
                 <li><a href="classificacio.php">Classificació</a></li>
-                <?php if (Is_Admin()): ?><li><a href="admin.php">Admin</a></li><?php endif; ?>
+                <?php if ($auth->isAdmin()): ?><li><a href="admin.php">Admin</a></li><?php endif; ?>
             </ul>
         </nav>
         <nav class="main" aria-label="Compte">
             <ul>
                 <?php 
-                    if(isset($_SESSION['user'])){
-                    echo "<li><a href='profile.php'>$username</a></li>";
+                    if($auth->isLogged()){
+                    echo "<li><a href='profile.php'>" . h($username) . "</a></li>";
                     } else {
                         echo "<li><a href='profile.php'>Perfil</a></li>";
                     }
@@ -158,8 +156,8 @@ if(isset($_SESSION['user'])){
                                 <span class='month'>$mes</span>
                             </div>
                             <div>
-                                <div class='event-name'>" . $c['nom'] . "</div>
-                                <div class='event-loc'>" . $c['ubicacio'] . " · " . $c['tipus'] . "</div>
+                                <div class='event-name'>" . h($c['nom']) . "</div>
+                                <div class='event-loc'>" . h($c['ubicacio'] ?? '') . " · " . h($c['tipus']) . "</div>
                             </div>
                         </div>";
                     }
@@ -192,7 +190,7 @@ if(isset($_SESSION['user'])){
                         }
                         echo '<li>
                         <span class="avatar" aria-hidden="true">'.$inicials.'</span>
-                        <p><strong>'.$a['nom'] . ' ' . $a['cognoms'].'</strong> ha registrat una activitat nova!
+                        <p><strong>'.h($a['nom'] . ' ' . $a['cognoms']).'</strong> ha registrat una activitat nova!
                             <span class="detail">'.$dist.' Km en '.$temps.'</span>
                             <span class="when">fa '.$antiguitat.'</span>
                         </p>

@@ -1,17 +1,9 @@
 <?php
-session_start();
+require_once __DIR__ . '/bootstrap.php';
 
 // Només es pot tancar sessió si n'hi ha una d'iniciada
-if (!isset($_SESSION['user'])) {
-    header("Location: login.php");
-    exit;
+if ($auth->isLogged()) {
+    $auth->logout();
 }
 
-// Buidar les dades de la sessió
-$_SESSION = [];
-
-// Esborrar la cookie de sessió del navegador
-session_destroy();
-
-header("Location: login.php");
-exit;
+redirect('login.php');

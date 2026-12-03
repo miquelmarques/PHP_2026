@@ -1,17 +1,11 @@
 <?php
-include_once("includes/header.php");
-include_once("config/config.php");
+require_once __DIR__ . '/bootstrap.php';
 
-# Funció get_UserInfo
-$user = get_UserInfo();
-if (!$user) {
-    header("Location: login.php");
-    exit;
-}
-
+$id_usuari = $auth->requireLogin();
+$user = $app->usuariQuery()->perfil($id_usuari);
 
 $nom_complet = $user['nom'] . ' ' . $user['cognoms'];
-$inicials = strtoupper(mb_substr($user['nom'], 0, 1) . mb_substr($user['cognoms'], 0, 1));
+$inicials = inicials($user['nom'], $user['cognoms']);
 $username = $user['username'];
 $edat = (new DateTime($user['data_naixement']))->diff(new DateTime())->y;
 $data_naix = date('d/m/Y', strtotime($user['data_naixement']));
@@ -20,27 +14,16 @@ $email = $user['email'];
 $rol = $user['rol'];
 $data_reg = date('d/m/Y', strtotime($user['data_registre']));
 
-# Funció get_CompetitionInfo
-$comp = get_CompetitionInfo();
+$comp = $app->competicioQuery()->properes(2);
 
-$km = get_SumaryActivitiesKm();
-$totalActivitats=get_SumaryActivities();
-$activitats = get_NewestActivites();
+$resum = $app->activitatQuery()->resumUsuari($id_usuari);
+$km = format_km($resum['km']);
+$totalActivitats = $resum['total'];
+$activitats = $app->activitatQuery()->recentsUsuari($id_usuari, 10);
 
-# PB de la competició més recent: format "5K:17:34"
-$pb = get_PBActivitat();
-$pb_text = 'Sense marca';
-if ($pb) {
-    $dist = rtrim(rtrim(number_format((float)$pb['distancia'], 2, '.', ''), '0'), '.');
-    $segons = (int) $pb['durada'];
-    $h = intdiv($segons, 3600);
-    $m = intdiv($segons % 3600, 60);
-    $s = $segons % 60;
-    $temps = $h > 0 ? sprintf('%dh%02dm%02ds', $h, $m, $s) : sprintf('%dm%02ds', $m, $s);
-    $pb_text = $dist . 'K:' . $temps;
-}
-
-
+# Marca personal: format "5K:17:34"
+$pb = $app->activitatQuery()->marcaPersonal($id_usuari);
+$pb_text = $pb ? format_km($pb['distancia']) . 'K:' . format_temps((int) $pb['durada']) : 'Sense marca';
 ?>
 <!DOCTYPE html>
 <html lang="ca">
@@ -67,12 +50,12 @@ if ($pb) {
                 <li><a href="calendari.php">Calendari</a></li>
                 <li><a href="resultats.php">Resultats</a></li>
                 <li><a href="classificacio.php">Classificació</a></li>
-                <?php if (Is_Admin()): ?><li><a href="admin.php">Admin</a></li><?php endif; ?>
+                <?php if ($auth->isAdmin()): ?><li><a href="admin.php">Admin</a></li><?php endif; ?>
             </ul>
         </nav>
         <nav class="main" aria-label="Compte">
             <ul>
-                <li><a href="profile.php"><?php echo $username ?> </a></li>
+                <li><a href="profile.php"><?= h($username) ?> </a></li>
             </ul>
         </nav>
     </header>
@@ -90,7 +73,7 @@ if ($pb) {
                     </div>
                     <div class="meta">
                         <span class="published">Usuari des del</span>
-                        <span class="author"><span class="name"><b><?php echo "$data_reg" ?></b></span></span>
+                        <span class="author"><span class="name"><b><?= h($data_reg) ?></b></span></span>
                     </div>
                 </header>
 
@@ -105,7 +88,7 @@ if ($pb) {
                 <header>
                     <div class="title">
                         <h2>Activitats recents</h2>
-                        <p>Els teus últims entrenaments</p>
+                        <p>Els teus últims resultats en competicions</p>
                     </div>
                 </header>
 
@@ -125,8 +108,8 @@ if ($pb) {
                     ?>
                     <div class="activity">
                         <div class="body">
-                            <strong><?php echo $a['titol'] ?></strong>
-                            <span><?php echo $a['tipus'] ?> · <?php echo $data ?> · <?php echo $temps ?></span>
+                            <strong><?= h($a['titol']) ?></strong>
+                            <span><?= h($a['competicio']) ?> · <?= h($a['tipus']) ?> · <?php echo $data ?> · <?php echo $temps ?></span>
                         </div>
                         <span class="distance"><?php echo $dist ?> km</span>
                         <a href="editar_activitat.php?id=<?php echo $a['id_activitat'] ?>" class="button small">Modificar</a>
@@ -150,11 +133,11 @@ if ($pb) {
         <section id="sidebar">
 
             <section id="intro">
-                <div class="avatar large" aria-hidden="true"><?php echo "$inicials" ?></div>
+                <div class="avatar large" aria-hidden="true"><?= h($inicials) ?></div>
                 <header>
-                    <h2><?php echo "$nom_complet" ?></h2>
-                    <p>@<?php echo "$username" ?></p>
-                    <span class="tag"> <?php echo "$rol" ?></span>
+                    <h2><?= h($nom_complet) ?></h2>
+                    <p>@<?= h($username) ?></p>
+                    <span class="tag"> <?= h($rol) ?></span>
                 </header>
                 <div class="actions">
                     <a href="edit_profile.php" class="button small">Editar perfil</a>
@@ -167,27 +150,27 @@ if ($pb) {
                 <dl class="datalist">
                     <div>
                         <dt>Nom complet</dt>
-                        <dd><?php echo "$nom_complet" ?></dd>
+                        <dd><?= h($nom_complet) ?></dd>
                     </div>
                     <div>
                         <dt>Nom d'usuari</dt>
-                        <dd><?php echo "$username" ?></dd>
+                        <dd><?= h($username) ?></dd>
                     </div>
                     <div>
                         <dt>Correu</dt>
-                        <dd><?php echo "$email" ?></dd>
+                        <dd><?= h($email) ?></dd>
                     </div>
                     <div>
                         <dt>Naixement</dt>
-                        <dd><?php echo "$data_naix" ?></dd>
+                        <dd><?= h($data_naix) ?></dd>
                     </div>
                     <div>
                         <dt>Club</dt>
-                        <dd><?php echo "$club" ?></dd>
+                        <dd><?= h($club) ?></dd>
                     </div>
                     <div>
                         <dt>Rol</dt>
-                        <dd><?php echo "$rol" ?></dd>
+                        <dd><?= h($rol) ?></dd>
                     </div>
                 </dl>
             </section>
@@ -206,8 +189,8 @@ if ($pb) {
                                 <span class='month'>$mes</span>
                             </div>
                             <div>
-                                <div class='event-name'>" . $c['nom'] . "</div>
-                                <div class='event-loc'>" . $c['ubicacio'] . " · " . $c['tipus'] . "</div>
+                                <div class='event-name'>" . h($c['nom']) . "</div>
+                                <div class='event-loc'>" . h($c['ubicacio'] ?? '') . " · " . h($c['tipus']) . "</div>
                             </div>
                         </div>";
                     }

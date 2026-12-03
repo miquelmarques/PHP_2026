@@ -1,31 +1,29 @@
 <?php
-include_once("includes/header.php");
-include_once("config/config.php");
+require_once __DIR__ . '/bootstrap.php';
 
+use AthNet\Shared\Domain\DomainError;
 
+$id_usuari = $auth->requireLogin();
+$username = $app->usuariQuery()->perfil($id_usuari)['username'];
 
-
-$user = get_UserInfo();
-if (!$user) {
-    header("Location: login.php");
-    exit;
-}
-$username = $user['username'];
+// Només es poden triar competicions on l'usuari està inscrit, ja disputades i sense activitat
+$competicions = $app->competicioQuery()->pendentsDeResultat($id_usuari);
+$error = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $titol = $_POST['titol'] ?? '';
-    $tipus = $_POST['tipus'];
-    $data  = $_POST['data'];
-    $dist  = str_replace(',', '.', $_POST['distancia']);
-    $hores = (int) ($_POST['hores'] ?? 0);
-    $min   = (int) ($_POST['minuts'] ?? 0);
-    $seg   = (int) ($_POST['segons'] ?? 0);
-    
-    $durada = $hores * 3600 + $min * 60 + $seg; // es guarda en segons
-    $data_sql = str_replace('T', ' ', $data) . ':00';
-    $error=NewActivity($_SESSION['user'],titleActivity($titol,(int) date('H', strtotime($data)),$tipus),$tipus,$data,$data_sql,$durada,$dist);
-    if(!isset($error)){
-        header("Location: profile.php");
+    try {
+        $app->registrarActivitat()(
+            $id_usuari,
+            (int) ($_POST['id_competicio'] ?? 0),
+            $_POST['titol'] ?? null,
+            (int) ($_POST['hores'] ?? 0),
+            (int) ($_POST['minuts'] ?? 0),
+            (int) ($_POST['segons'] ?? 0),
+            $_POST['distancia'] ?? '',
+        );
+        redirect('profile.php');
+    } catch (DomainError $e) {
+        $error = $e->getMessage();
     }
 }
 ?>
@@ -54,12 +52,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <li><a href="calendari.php">Calendari</a></li>
                 <li><a href="resultats.php">Resultats</a></li>
                 <li><a href="classificacio.php">Classificació</a></li>
-                <?php if (Is_Admin()): ?><li><a href="admin.php">Admin</a></li><?php endif; ?>
+                <?php if ($auth->isAdmin()): ?><li><a href="admin.php">Admin</a></li><?php endif; ?>
             </ul>
         </nav>
         <nav class="main" aria-label="Compte">
             <ul>
-                <li><a href="profile.php"><?php echo "$username"?></a></li>
+                <li><a href="profile.php"><?= h($username) ?></a></li>
             </ul>
         </nav>
     </header>
@@ -72,39 +70,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <header>
                     <div class="title">
                         <h2>Afegir activitat</h2>
-                        <p>Registra un entrenament nou</p>
+                        <p>Registra el teu resultat en una competició</p>
                     </div>
                 </header>
 
+                <?php if ($error): ?>
+                    <p class="hint" style="color:#c0392b"><?= h($error) ?></p>
+                <?php endif ?>
+
+                <?php if (empty($competicions)): ?>
+                    <p class="no-activities">No tens cap competició pendent de registrar.
+                        Inscriu-te a una prova des del <a href="calendari.php">calendari</a> i, quan s'hagi disputat,
+                        podràs afegir-hi la teva activitat.</p>
+                    <div class="actions">
+                        <a href="calendari.php" class="button primary">Anar al calendari</a>
+                        <a href="profile.php" class="button">Tornar</a>
+                    </div>
+                <?php else: ?>
                 <form method="post" action="afegir_activitat.php">
                     <div class="field">
-                            <label for="titol">Nom de l'acitivitat</label>
-                            <input type="text" id="titol" name="titol" placeholder="Ex: Morning Run">
-                        </div>
+                        <label for="id_competicio">Competició</label>
+                        <select id="id_competicio" name="id_competicio" required>
+                            <?php foreach ($competicions as $c): ?>
+                                <option value="<?= (int) $c['id_competicio'] ?>"<?= (int) ($_POST['id_competicio'] ?? 0) === (int) $c['id_competicio'] ? ' selected' : '' ?>>
+                                    <?= h($c['data_fmt'] . ' · ' . $c['nom'] . ' (' . $c['tipus'] . ($c['distancia_km'] !== null ? ', ' . format_km($c['distancia_km']) . ' km' : '') . ')') ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <p class="hint">El tipus i la data de l'activitat són els de la competició.</p>
+                    </div>
+                    <div class="field">
+                        <label for="titol">Nom de l'activitat</label>
+                        <input type="text" id="titol" name="titol" maxlength="25" placeholder="Ex: Morning Ruta" value="<?= h($_POST['titol'] ?? '') ?>">
+                    </div>
                     <div class="fields">
-                        <div class="field">
-                            <label for="tipus">Tipus</label>
-                            <select id="tipus" name="tipus" required>
-                                <option value="Run">Córrer</option>
-                                <option value="Trail">Trail</option>
-                                <option value="Ciclying">Ciclisme</option>
-                                <option value="Walk">Caminar</option>
-                            </select>
-                        </div>
-                        <div class="field">
-                            <label for="distancia">Distància (km)</label>
-                            <input type="text" id="distancia" name="distancia" inputmode="decimal" placeholder="p. ex. 10.5" required>
-                        </div>
                         <div class="field full">
-                            <label for="data">Data i hora</label>
-                            <input type="datetime-local" id="data" name="data" required>
+                            <label for="distancia">Distància (km)</label>
+                            <input type="text" id="distancia" name="distancia" inputmode="decimal" placeholder="p. ex. 10.5" value="<?= h($_POST['distancia'] ?? '') ?>" required>
                         </div>
                         <div class="field full">
                             <label for="hores">Temps</label>
                             <div class="fields triple">
-                                <input type="number" id="hores" name="hores" min="0" placeholder="h" aria-label="Hores" required>
-                                <input type="number" name="minuts" min="0" max="59" placeholder="min" aria-label="Minuts" required>
-                                <input type="number" name="segons" min="0" max="59" placeholder="s" aria-label="Segons" required>
+                                <input type="number" id="hores" name="hores" min="0" placeholder="h" aria-label="Hores" value="<?= h($_POST['hores'] ?? '') ?>" required>
+                                <input type="number" name="minuts" min="0" max="59" placeholder="min" aria-label="Minuts" value="<?= h($_POST['minuts'] ?? '') ?>" required>
+                                <input type="number" name="segons" min="0" max="59" placeholder="s" aria-label="Segons" value="<?= h($_POST['segons'] ?? '') ?>" required>
                             </div>
                             <p class="hint">Hores, minuts i segons. Posa 0 si no n'hi ha.</p>
                         </div>
@@ -115,6 +124,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <a href="profile.php" class="button">Cancel·lar</a>
                     </div>
                 </form>
+                <?php endif ?>
             </article>
         </main>
 

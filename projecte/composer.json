@@ -1,0 +1,13 @@
+{
+    "name": "athnet/projecte",
+    "description": "AthNet - arquitectura hexagonal",
+    "type": "project",
+    "require": {
+        "php": ">=8.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "AthNet\\": "src/"
+        }
+    }
+}

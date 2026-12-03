@@ -1,67 +1,56 @@
 <?php
-include_once("includes/header.php");
-include_once("config/config.php");
+require_once __DIR__ . '/bootstrap.php';
 
-$user = get_UserInfo();
-if (!$user || !Is_Admin()) {
-    header("Location: index.php");
-    exit;
-}
+use AthNet\Competicions\Domain\TipusProva;
+use AthNet\Shared\Domain\DomainError;
 
-$tipus_valids = ['Ruta' => 'Ruta', 'Pista' => 'Pista', 'Cros' => 'Cros (XC)', 'Trail' => 'Trail'];
+$auth->requireAdmin();
+
+$tipus_valids = TipusProva::opcions();
 $missatge = null;
 $error = null;
 
-// Valida les dades del formulari de competició; retorna un array de dades o un missatge d'error
-function validar_competicio($tipus_valids) {
-    $nom = trim($_POST['nom'] ?? '');
-    $data = trim($_POST['data'] ?? '');
-    $ubicacio = trim($_POST['ubicacio'] ?? '');
-    $distancia = ($_POST['distancia_km'] ?? '') === '' ? null : (float) $_POST['distancia_km'];
-    $tipus = $_POST['tipus'] ?? '';
-    $dt = DateTime::createFromFormat('Y-m-d\TH:i', $data);
-    if ($nom === '' || mb_strlen($nom) > 150) return "El nom és obligatori (màxim 150 caràcters).";
-    if (!$dt) return "La data no és vàlida.";
-    if (!isset($tipus_valids[$tipus])) return "El tipus de prova no és vàlid.";
-    if ($distancia !== null && $distancia < 0) return "La distància no pot ser negativa.";
-    return [$nom, $dt->format('Y-m-d H:i:s'), $ubicacio === '' ? null : $ubicacio, $distancia, $tipus];
-}
-
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $accio = $_POST['accio'] ?? '';
-    if ($accio === 'afegir_competicio' || $accio === 'modificar_competicio') {
-        $dades = validar_competicio($tipus_valids);
-        if (is_string($dades)) {
-            $error = $dades;
-        } elseif ($accio === 'afegir_competicio') {
-            if (New_Competition(...$dades)) {
-                header("Location: admin.php?ok=afegida#competicions");
-                exit;
-            }
-            $error = "No s'ha pogut afegir la competició.";
-        } else {
-            $id = (int) ($_POST['id_competicio'] ?? 0);
-            if ($id > 0 && Update_Competition($id, ...$dades)) {
-                header("Location: admin.php?ok=modificada#competicions");
-                exit;
-            }
-            $error = "No s'ha pogut modificar la competició.";
+    $id = (int) ($_POST['id_competicio'] ?? 0);
+    $dades = [
+        $_POST['nom'] ?? '',
+        $_POST['data'] ?? '',
+        $_POST['ubicacio'] ?? null,
+        $_POST['distancia_km'] ?? null,
+        $_POST['tipus'] ?? '',
+    ];
+    try {
+        switch ($accio) {
+            case 'afegir_competicio':
+                $app->crearCompeticio()(...$dades);
+                redirect('admin.php?ok=afegida#competicions');
+            case 'modificar_competicio':
+                $app->modificarCompeticio()($id, ...$dades);
+                redirect('admin.php?ok=modificada#competicions');
+            case 'eliminar_competicio':
+                $app->eliminarCompeticio()($id);
+                redirect('admin.php?ok=eliminada#competicions');
         }
+    } catch (DomainError $e) {
+        $error = $e->getMessage();
     }
 }
 
-if (($_GET['ok'] ?? '') === 'afegida') $missatge = "La competició s'ha afegit correctament.";
-if (($_GET['ok'] ?? '') === 'modificada') $missatge = "La competició s'ha modificat correctament.";
+$missatge = match ($_GET['ok'] ?? '') {
+    'afegida'    => "La competició s'ha afegit correctament.",
+    'modificada' => "La competició s'ha modificat correctament.",
+    'eliminada'  => "La competició s'ha eliminat correctament.",
+    default      => null,
+};
 
-$competicions = Get_AllCompetitions();
+$competicions = $app->competicioQuery()->totes();
 $editar = null;
 if (isset($_GET['editar'])) {
     foreach ($competicions as $c) {
         if ((int) $c['id_competicio'] === (int) $_GET['editar']) { $editar = $c; break; }
     }
 }
-
-function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
 ?>
 <!DOCTYPE html>
 <html lang="ca">

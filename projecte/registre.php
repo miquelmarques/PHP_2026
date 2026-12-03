@@ -1,16 +1,30 @@
 <?php
-    include ("config/config.php");
-    function registre_usuari()
-    {
-    session_start();
-    if (isset($_SESSION["user"])) {
-        header("Location: profile.php");
-    } else {
-        return register_athnet();
-    }
-    }
-    $result = registre_usuari();
+require_once __DIR__ . '/bootstrap.php';
 
+use AthNet\Shared\Domain\DomainError;
+
+if ($auth->isLogged()) {
+    redirect('profile.php');
+}
+
+$error = null;
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    try {
+        $app->registrarUsuari()(
+            $_POST['nom'] ?? '',
+            $_POST['cognoms'] ?? '',
+            $_POST['username'] ?? '',
+            $_POST['email'] ?? '',
+            $_POST['password'] ?? '',
+            $_POST['password_confirm'] ?? '',
+            $_POST['data_naixement'] ?? '',
+            $_POST['club'] ?? null,
+        );
+        redirect('login.php?registrat=1');
+    } catch (DomainError $e) {
+        $error = $e->getMessage();
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="ca">
@@ -38,6 +52,10 @@
                         <p>Registra't gratis i comença a córrer amb nosaltres</p>
                     </div>
                 </header>
+
+                <?php if ($error): ?>
+                    <div class="form-message"><p style="color: red;">Error: <?= h($error) ?></p></div>
+                <?php endif ?>
 
                 <form method="POST" action="registre.php">
                     <div class="fields">

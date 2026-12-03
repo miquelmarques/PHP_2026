@@ -1,17 +1,23 @@
 <?php
-include("config/config.php");
-function iniciar_sessio()
-{
-    session_start();
-    if (isset($_SESSION["user"])) {
-        header("Location: profile.php");
-    } else {
-        return login_athnet();
+require_once __DIR__ . '/bootstrap.php';
+
+use AthNet\Shared\Domain\DomainError;
+
+if ($auth->isLogged()) {
+    redirect('profile.php');
+}
+
+$error = null;
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    try {
+        $idUsuari = $app->iniciarSessio()($_POST['email'] ?? '', $_POST['password'] ?? '');
+        $auth->login($idUsuari);
+        redirect('profile.php');
+    } catch (DomainError $e) {
+        $error = $e->getMessage();
     }
 }
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $result = iniciar_sessio();
-}
+$registrat = isset($_GET['registrat']);
 ?>
 <!DOCTYPE html>
 <html lang="ca">
@@ -61,12 +67,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </form>
 
                 <div class="form-message">
-                    <?php
-                    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-                    if ($result) {
-                        echo "<p style='color: red;'>Error: Usuari o Contrassenya Incorrecte</p>";
-                    }}
-                    ?>
+                    <?php if ($error): ?>
+                        <p style="color: red;">Error: <?= h($error) ?></p>
+                    <?php elseif ($registrat): ?>
+                        <p style="color: #27ae60;">Compte creat! Ja pots iniciar sessió.</p>
+                    <?php endif ?>
                 </div>
 
                 <div class="form-foot">

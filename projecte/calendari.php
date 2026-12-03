@@ -1,20 +1,21 @@
 <?php
-session_start();
-include("config/config.php");
-$calendari = Get_Calendar();
+require_once __DIR__ . '/bootstrap.php';
+
 $any = isset($_GET['any']) ? (int) $_GET['any'] : (int) date('Y');
 if ($any < 2000 || $any > 2100)
     $any = (int) date('Y');
-if (isset($_SESSION['user'])) {
-    $user = get_UserInfo();
-    $username = $user['username'];
+
+$tipus = $_GET['tipus_activitat'] ?? 'Totes';
+$calendari = $app->competicioQuery()->calendariPerAny($any, $tipus === 'Totes' ? null : $tipus);
+
+if ($auth->isLogged()) {
+    $username = $app->usuariQuery()->perfil($auth->userId())['username'];
     // Ids de les competicions on l'usuari ja està inscrit
-    $inscripcions_ids = Get_InscripcioIdsFromUser($_SESSION['user']);
+    $inscripcions_ids = $app->competicioQuery()->idsInscritesPerUsuari($auth->userId());
 } else {
     $inscripcions_ids = [];
 }
-
-
+$CALENDAR_LIB = MESOS;
 ?>
 <!DOCTYPE html>
 <html lang="ca">
@@ -42,14 +43,14 @@ if (isset($_SESSION['user'])) {
                 <li><a href="calendari.php" class="active">Calendari</a></li>
                 <li><a href="resultats.php">Resultats</a></li>
                 <li><a href="classificacio.php">Classificació</a></li>
-                <?php if (Is_Admin()): ?><li><a href="admin.php">Admin</a></li><?php endif; ?>
+                <?php if ($auth->isAdmin()): ?><li><a href="admin.php">Admin</a></li><?php endif; ?>
             </ul>
         </nav>
         <nav class="main" aria-label="Compte">
             <ul>
                 <?php
-                if (isset($_SESSION['user'])) {
-                    echo "<li><a href='profile.php'>$username</a></li>";
+                if ($auth->isLogged()) {
+                    echo "<li><a href='profile.php'>" . h($username) . "</a></li>";
                 } else {
                     echo "<li><a href='profile.php'>Perfil</a></li>";
                 }
@@ -104,25 +105,7 @@ if (isset($_SESSION['user'])) {
 
             <?php
             for ($i = 1; $i <= 12; $i++):
-                if (!isset($_GET['tipus_activitat']) OR $_GET['tipus_activitat'] == "Totes") {
-                    $month_calendar = Get_CalendarByMonthAll($i, $any);
-                } else {
-                    $month_calendar = Get_CalendarByMonth($i, $any, $_GET['tipus_activitat']);
-                }
-                $CALENDAR_LIB = [
-                    1 => 'Gener',
-                    2 => 'Febrer',
-                    3 => 'Març',
-                    4 => 'Abril',
-                    5 => 'Maig',
-                    6 => 'Juny',
-                    7 => 'Juliol',
-                    8 => 'Agost',
-                    9 => 'Septembre',
-                    10 => 'Ocutbre',
-                    11 => 'Novembre',
-                    12 => 'Desembre'
-                ];
+                $month_calendar = $calendari[$i] ?? [];
                 ?>
                 <article class="post">
                     <header>
@@ -145,12 +128,12 @@ if (isset($_SESSION['user'])) {
                                     <span class="month"><?php echo strtoupper(mb_substr($CALENDAR_LIB[$i], 0, 3)) ?></span>
                                 </div>
                                 <div class="body">
-                                    <strong><?php echo $competicio['nom'] ?></strong>
-                                    <span><?php echo $competicio['ubicacio'] ?> · <?php echo $competicio['hora'] . ":00" ?> ·
+                                    <strong><?= h($competicio['nom']) ?></strong>
+                                    <span><?= h($competicio['ubicacio'] ?? '') ?> · <?= h($competicio['hora']) ?> ·
                                         <?php echo $competicio['distancia_km'] ?> km</span>
                                 </div>
                                 <span class="tag"><?php echo $competicio['tipus'] ?></span>
-                                <?php if (in_array($competicio['id_competicio'], $inscripcions_ids)): ?>
+                                <?php if (in_array((int) $competicio['id_competicio'], $inscripcions_ids, true)): ?>
                                     <a href="inscripcio.php?id=<?php echo $competicio['id_competicio'] ?>" class="button small">✓
                                         Inscrit · Veure</a>
                                 <?php else: ?>
@@ -179,10 +162,10 @@ if (isset($_SESSION['user'])) {
             <section>
 
                 <h2>Les teves inscripcions</h2>
-                <?php if (isset($_SESSION['user'])):
-                    $user_competition = Get_CompetitionsFromUser($_SESSION['user']);
+                <?php if ($auth->isLogged()):
+                    $user_competition = $app->competicioQuery()->inscripcionsUsuari($auth->userId(), 2);
                     foreach ($user_competition as $uc):
-                        $month = $CALENDAR_LIB[$uc['month']];
+                        $month = $CALENDAR_LIB[(int) $uc['month']];
 
                         ?>
                         <div class="mini-posts">
@@ -193,9 +176,9 @@ if (isset($_SESSION['user'])) {
                                 </div>
                                 <div>
                                     <div class="event-name"><a
-                                            href="inscripcio.php?id=<?php echo $uc['id_competicio'] ?>"><?php echo $uc['nom'] ?></a>
+                                            href="inscripcio.php?id=<?php echo $uc['id_competicio'] ?>"><?= h($uc['nom']) ?></a>
                                     </div>
-                                    <div class="event-loc"><?php echo $uc['ubicacio'] . " · " . $uc['tipus'] ?></div>
+                                    <div class="event-loc"><?= h(($uc['ubicacio'] ?? '') . ' · ' . $uc['tipus']) ?></div>
                                 </div>
                             </div>
                         </div>

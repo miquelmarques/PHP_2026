@@ -1,14 +1,10 @@
 <?php
-include_once("includes/header.php");
-include_once("config/config.php");
-$user = get_UserInfo();
-if (!$user) {
-    header("Location: login.php");
-    exit;
-}
-$username = $user['username'];
+require_once __DIR__ . '/bootstrap.php';
 
-$activitats = Get_ActivitiesFromAllUsers($_SESSION['user']);
+$id_usuari = $auth->requireLogin();
+$username = $app->usuariQuery()->perfil($id_usuari)['username'];
+
+$activitats = $app->activitatQuery()->feedAltres($id_usuari, 50);
 ?>
 <!DOCTYPE html>
 <html lang="ca">
@@ -35,12 +31,12 @@ $activitats = Get_ActivitiesFromAllUsers($_SESSION['user']);
                 <li><a href="calendari.php">Calendari</a></li>
                 <li><a href="resultats.php">Resultats</a></li>
                 <li><a href="classificacio.php">Classificació</a></li>
-                <?php if (Is_Admin()): ?><li><a href="admin.php">Admin</a></li><?php endif; ?>
+                <?php if ($auth->isAdmin()): ?><li><a href="admin.php">Admin</a></li><?php endif; ?>
             </ul>
         </nav>
         <nav class="main" aria-label="Compte">
             <ul>
-                <li><a href="profile.php"><?php echo "$username"?></a></li>
+                <li><a href="profile.php"><?= h($username) ?></a></li>
             </ul>
         </nav>
     </header>
@@ -71,8 +67,8 @@ $activitats = Get_ActivitiesFromAllUsers($_SESSION['user']);
             <article class="post feed">
                 <header>
                     <div class="title">
-                        <h2><span class="icon" aria-hidden="true"></span><?php echo $a['titol'] ?></h2>
-                        <p><?php echo $a['tipus'] ?> · <?php echo date('d/m/Y H:i', strtotime($a['data'])) ?></p>
+                        <h2><span class="icon" aria-hidden="true"></span><?= h($a['titol']) ?></h2>
+                        <p><?= h($a['competicio']) ?> · <?= h($a['tipus']) ?> · <?php echo date('d/m/Y H:i', strtotime($a['data'])) ?></p>
                     </div>
                     <div class="meta">
                         <span class="author">

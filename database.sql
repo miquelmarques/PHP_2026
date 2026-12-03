@@ -46,9 +46,25 @@ CREATE TABLE competicio (
     PRIMARY KEY (id_competicio)
 );
 
+CREATE TABLE inscripcio (
+    id_usuari         INT UNSIGNED NOT NULL,
+    id_competicio     INT UNSIGNED NOT NULL,
+    data_inscripcio   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_usuari, id_competicio),
+    KEY idx_inscripcio_competicio (id_competicio),
+    CONSTRAINT fk_inscripcio_usuari
+        FOREIGN KEY (id_usuari) REFERENCES usuari (id_usuari)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_inscripcio_competicio
+        FOREIGN KEY (id_competicio) REFERENCES competicio (id_competicio)
+        ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- Tota activitat és el resultat d'un usuari inscrit a una competició
 CREATE TABLE activitat (
     id_activitat  INT UNSIGNED  NOT NULL AUTO_INCREMENT,
     id_usuari     INT UNSIGNED  NOT NULL,
+    id_competicio INT UNSIGNED  NOT NULL,
     titol         VARCHAR(25)   NOT NULL,
     tipus         VARCHAR(50)   NOT NULL,
     data          DATETIME      NOT NULL,
@@ -56,9 +72,14 @@ CREATE TABLE activitat (
     distancia     DECIMAL(8,2),
     ruta          JSON              NULL,
     PRIMARY KEY (id_activitat),
+    UNIQUE KEY uq_activitat_usuari_competicio (id_usuari, id_competicio),
     KEY idx_activitat_usuari (id_usuari),
+    KEY idx_activitat_competicio (id_competicio),
     CONSTRAINT fk_activitat_usuari
         FOREIGN KEY (id_usuari) REFERENCES usuari (id_usuari)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_activitat_inscripcio
+        FOREIGN KEY (id_usuari, id_competicio) REFERENCES inscripcio (id_usuari, id_competicio)
         ON DELETE CASCADE ON UPDATE CASCADE
 );
 
@@ -76,20 +97,6 @@ CREATE TABLE record_marca (
         ON DELETE CASCADE ON UPDATE CASCADE
 );
 
-
-CREATE TABLE inscripcio (
-    id_usuari         INT UNSIGNED NOT NULL,
-    id_competicio     INT UNSIGNED NOT NULL,
-    data_inscripcio   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id_usuari, id_competicio),
-    KEY idx_inscripcio_competicio (id_competicio),
-    CONSTRAINT fk_inscripcio_usuari
-        FOREIGN KEY (id_usuari) REFERENCES usuari (id_usuari)
-        ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT fk_inscripcio_competicio
-        FOREIGN KEY (id_competicio) REFERENCES competicio (id_competicio)
-        ON DELETE CASCADE ON UPDATE CASCADE
-);
 
 CREATE TABLE segueix (
     id_seguidor  INT UNSIGNED NOT NULL,

@@ -1,55 +1,42 @@
 <?php
-session_start();
-include("config/config.php");
+require_once __DIR__ . '/bootstrap.php';
+
+use AthNet\Shared\Domain\DomainError;
 
 // Cal haver iniciat sessió per inscriure's
-if (!isset($_SESSION['user'])) {
-    header("Location: login.php");
-    exit;
-}
+$id_usuari = $auth->requireLogin();
+$username = $app->usuariQuery()->perfil($id_usuari)['username'];
 
-$id_competicio = isset($_REQUEST['id']) ? (int) $_REQUEST['id'] : 0;
-$competicio = $id_competicio > 0 ? Get_Competition($id_competicio) : null;
+$id_competicio = (int) ($_REQUEST['id'] ?? 0);
+$competicio = $id_competicio > 0 ? $app->competicioQuery()->detall($id_competicio) : null;
 if (!$competicio) {
-    header("Location: calendari.php");
-    exit;
+    redirect('calendari.php');
 }
 
-$user = get_UserInfo();
-$username = $user['username'];
-$id_usuari = (int) $_SESSION['user'];
-$passada = strtotime($competicio['data']) < time();
 $error = null;
 $missatge = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $accio = $_POST['accio'] ?? '';
-    if ($accio === 'inscriure') {
-        if ($passada) {
-            $error = "Aquesta prova ja s'ha disputat, no t'hi pots inscriure.";
-        } elseif (Is_UserInscrit($id_usuari, $id_competicio)) {
-            $error = "Ja estàs inscrit/a a aquesta prova.";
-        } elseif (New_Inscripcio($id_usuari, $id_competicio)) {
-            $missatge = "Inscripció feta! Ens veiem a la sortida.";
-        } else {
-            $error = "No s'ha pogut fer la inscripció. Torna-ho a provar.";
+    try {
+        switch ($_POST['accio'] ?? '') {
+            case 'inscriure':
+                $app->inscriureUsuari()($id_usuari, $id_competicio);
+                $missatge = "Inscripció feta! Ens veiem a la sortida.";
+                break;
+            case 'cancelar':
+                $app->cancelarInscripcio()($id_usuari, $id_competicio);
+                $missatge = "Has cancel·lat la inscripció.";
+                break;
         }
-    } elseif ($accio === 'cancelar') {
-        if (Delete_Inscripcio($id_usuari, $id_competicio)) {
-            $missatge = "Has cancel·lat la inscripció.";
-        } else {
-            $error = "No s'ha pogut cancel·lar la inscripció.";
-        }
+    } catch (DomainError $e) {
+        $error = $e->getMessage();
     }
 }
 
-$inscrit = Is_UserInscrit($id_usuari, $id_competicio);
-
-$CALENDAR_LIB = [
-    1 => 'Gener', 2 => 'Febrer', 3 => 'Març', 4 => 'Abril', 5 => 'Maig', 6 => 'Juny',
-    7 => 'Juliol', 8 => 'Agost', 9 => 'Setembre', 10 => 'Octubre', 11 => 'Novembre', 12 => 'Desembre'
-];
-$mes = $CALENDAR_LIB[(int) $competicio['month']];
+// Dades per a la vista
+$passada = strtotime($competicio['data']) <= time();
+$inscrit = in_array($id_competicio, $app->competicioQuery()->idsInscritesPerUsuari($id_usuari), true);
+$mes = MESOS[(int) $competicio['month']];
 $any = date('Y', strtotime($competicio['data']));
 ?>
 <!DOCTYPE html>
@@ -77,12 +64,12 @@ $any = date('Y', strtotime($competicio['data']));
                 <li><a href="calendari.php" class="active">Calendari</a></li>
                 <li><a href="resultats.php">Resultats</a></li>
                 <li><a href="classificacio.php">Classificació</a></li>
-                <?php if (Is_Admin()): ?><li><a href="admin.php">Admin</a></li><?php endif; ?>
+                <?php if ($auth->isAdmin()): ?><li><a href="admin.php">Admin</a></li><?php endif; ?>
             </ul>
         </nav>
         <nav class="main" aria-label="Compte">
             <ul>
-                <li><a href="profile.php"><?php echo $username ?></a></li>
+                <li><a href="profile.php"><?= h($username) ?></a></li>
             </ul>
         </nav>
     </header>
@@ -98,7 +85,7 @@ $any = date('Y', strtotime($competicio['data']));
             <article class="post">
                 <header>
                     <div class="title">
-                        <h2><?php echo $competicio['nom'] ?></h2>
+                        <h2><?= h($competicio['nom']) ?></h2>
                     </div>
                     <div class="meta">
                         <span class="published"><?php echo $competicio['dia'] . " " . $mes . " " . $any ?></span>
@@ -110,10 +97,10 @@ $any = date('Y', strtotime($competicio['data']));
                 </header>
 
                 <?php if ($error): ?>
-                    <p class="no-activities" style="color:#c0392b"><?php echo $error ?></p>
+                    <p class="no-activities" style="color:#c0392b"><?= h($error) ?></p>
                 <?php endif ?>
                 <?php if ($missatge): ?>
-                    <p class="no-activities" style="color:#27ae60"><?php echo $missatge ?></p>
+                    <p class="no-activities" style="color:#27ae60"><?= h($missatge) ?></p>
                 <?php endif ?>
 
                 <div class="activity-list">
@@ -123,8 +110,8 @@ $any = date('Y', strtotime($competicio['data']));
                             <span class="month"><?php echo strtoupper(mb_substr($mes, 0, 3)) ?></span>
                         </div>
                         <div class="body">
-                            <strong><?php echo $competicio['nom'] ?></strong>
-                            <span><?php echo $competicio['ubicacio'] ?? '' ?> · <?php echo $competicio['hora'] ?> ·
+                            <strong><?= h($competicio['nom']) ?></strong>
+                            <span><?= h($competicio['ubicacio'] ?? '') ?> · <?php echo $competicio['hora'] ?> ·
                                 <?php echo $competicio['distancia_km'] ?> km</span>
                         </div>
                         <span class="tag"><?php echo $competicio['tipus'] ?></span>
@@ -135,7 +122,9 @@ $any = date('Y', strtotime($competicio['data']));
                     <div class="actions">
                         <?php if ($inscrit): ?>
                             <span class="button small" aria-disabled="true">✓ Ja hi estàs inscrit/a</span>
-                            <?php if (!$passada): ?>
+                            <?php if ($passada): ?>
+                                <a href="afegir_activitat.php" class="button small primary">Registrar el meu resultat</a>
+                            <?php else: ?>
                                 <button type="submit" name="accio" value="cancelar" class="button small danger"
                                     onclick="return confirm('Segur que vols cancel·lar la inscripció?')">Cancel·lar inscripció</button>
                             <?php endif ?>
