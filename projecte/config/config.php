@@ -6,6 +6,8 @@ $nombredb = "athnet";
 $conn = mysqli_connect($url, $userbd, $passwodb, $nombredb) or die("Problemas con la connexion BD");
 global $conn;
 
+require_once __DIR__ . "/activitat/activitat.php";
+
 function login_athnet()
 {
   global $conn;
@@ -109,7 +111,12 @@ function get_ActivitiesUser()
 {
   # Activitats que realitza el usuar
   global $conn;
-  $sql = "SELECT * FROM activitat WHERE id_usuari = ?";
+  $sql = "SELECT a.*, c.nom AS titol, c.data AS data,
+                 d.nom AS disciplina, d.categoria, d.tipus_resultat, d.distancia_km AS distancia
+          FROM activitat a
+          JOIN competicio c ON c.id_competicio = a.id_competicio
+          JOIN disciplina d ON d.id_disciplina = a.id_disciplina
+          WHERE a.id_usuari = ?";
   $stmt = mysqli_prepare($conn, $sql);
   mysqli_stmt_bind_param($stmt, "i", $_SESSION['user']);
   mysqli_stmt_execute($stmt);
@@ -121,7 +128,11 @@ function get_ActivitiesUser()
 function get_SumaryActivitiesKm()
 {
   global $conn;
-  $sql = "SELECT COALESCE(SUM(distancia), 0) AS total FROM activitat WHERE id_usuari = ?";
+  # Km de les disciplines de temps (la distància la fixa la disciplina)
+  $sql = "SELECT COALESCE(SUM(d.distancia_km), 0) AS total
+          FROM activitat a
+          JOIN disciplina d ON d.id_disciplina = a.id_disciplina
+          WHERE a.id_usuari = ?";
   $stmt = mysqli_prepare($conn, $sql);
   mysqli_stmt_bind_param($stmt, "i", $_SESSION['user']);
   mysqli_stmt_execute($stmt);
@@ -134,7 +145,7 @@ function get_SumaryActivitiesKm()
 function get_SumaryActivities()
 {
   global $conn;
-  $sql = "SELECT COALESCE(COUNT(distancia), 0) AS total FROM activitat WHERE id_usuari = ?";
+  $sql = "SELECT COUNT(*) AS total FROM activitat WHERE id_usuari = ?";
   $stmt = mysqli_prepare($conn, $sql);
   mysqli_stmt_bind_param($stmt, "i", $_SESSION['user']);
   mysqli_stmt_execute($stmt);
@@ -145,12 +156,15 @@ function get_SumaryActivities()
 }
 function get_PBActivitat()
 {
-  # PB de l'usuari: l'activitat amb millor ritme (durada / distància), sense competició
+  # PB de l'usuari: l'activitat de temps amb millor ritme (durada / distància de la disciplina)
   global $conn;
-  $sql = "SELECT id_activitat, tipus, durada, distancia, data
-          FROM activitat
-          WHERE id_usuari = ? AND distancia > 0
-          ORDER BY durada / distancia ASC
+  $sql = "SELECT a.id_activitat, a.durada, a.marca, c.data AS data,
+                 d.nom AS disciplina, d.tipus_resultat, d.distancia_km AS distancia
+          FROM activitat a
+          JOIN competicio c ON c.id_competicio = a.id_competicio
+          JOIN disciplina d ON d.id_disciplina = a.id_disciplina
+          WHERE a.id_usuari = ? AND d.tipus_resultat = 'temps'
+          ORDER BY a.durada / d.distancia_km ASC
           LIMIT 1";
   $stmt = mysqli_prepare($conn, $sql);
   mysqli_stmt_bind_param($stmt, "i", $_SESSION['user']);
@@ -163,7 +177,13 @@ function get_PBActivitat()
 function get_NewestActivites()
 {
   global $conn;
-  $sql = "SELECT * FROM activitat WHERE id_usuari = ? ORDER BY data LIMIT 10 ";
+  $sql = "SELECT a.*, c.nom AS titol, c.data AS data,
+                 d.nom AS disciplina, d.categoria, d.tipus_resultat, d.distancia_km AS distancia
+          FROM activitat a
+          JOIN competicio c ON c.id_competicio = a.id_competicio
+          JOIN disciplina d ON d.id_disciplina = a.id_disciplina
+          WHERE a.id_usuari = ?
+          ORDER BY c.data LIMIT 10";
   $stmt = mysqli_prepare($conn, $sql);
   mysqli_stmt_bind_param($stmt, "i", $_SESSION['user']);
   mysqli_stmt_execute($stmt);
@@ -172,60 +192,40 @@ function get_NewestActivites()
   mysqli_stmt_close($stmt);
   return $var;
 }
-  function titleActivity($titol,$hores,$tipus){
-    $titol = trim((string) $titol);
-    if($titol !== ''){
-      return mb_substr($titol, 0, 25);
-    }
-    {
-      if($hores >= 6 && $hores < 12){
-        $resultat = "Morning $tipus";
-      }elseif($hores >= 12 && $hores < 14){
-        $resultat = "Lunch $tipus";
-      }elseif($hores >= 14 && $hores < 19){
-        $resultat = "Afternoon $tipus";
-      } elseif($hores >= 19 && $hores < 21){
-        $resultat = "Evening $tipus";
-      } else {
-        $resultat = "Night $tipus";
-      }
-      return $resultat;
-    }
-  }
-  function NewActivity($user, $titol,$tipus, $data, $data_sql, $durada, $distancia)
+  function NewActivity($user, $id_competicio, $id_disciplina, $durada, $marca)
   {
+    # Tota activitat ha d'anar vinculada a una inscripció de l'usuari.
+    # La data de l'activitat és la de la competició (es llegeix de competicio.data).
+    # La disciplina fixa la distància i diu si es guarda un temps o una marca.
     global $conn;
-    $error = '';
-    $tipus_valids = ['Run', 'Trail', 'Ciclying', 'Walk'];
-    if (!in_array($tipus, $tipus_valids, true)) {
-      $error = "Tipus d'activitat no vàlid.";
-    } elseif (!$data || strtotime($data_sql) === false) {
-      $error = "Data no vàlida.";
-    } elseif (!is_numeric($distancia) || (float) $distancia <= 0) {
-      $error = "La distància ha de ser un número més gran que 0.";
-    } elseif ($durada <= 0) {
-      $error = "El temps ha de ser més gran que 0.";
-    } else {
-      $stmt = mysqli_prepare(
-        $conn,
-        "INSERT INTO activitat (id_usuari,titol, tipus, data, durada, distancia)
-             VALUES (?, ?, ?, ?, ?, ?)"
-      );
-      $distancia = round((float) $distancia, 2);
-      mysqli_stmt_bind_param($stmt, "isssid", $user,$titol, $tipus, $data_sql, $durada, $distancia);
-      mysqli_stmt_execute($stmt);
-      mysqli_stmt_close($stmt);
+    if (!Is_CompetitionAvailableForActivity($user, $id_competicio)) {
+      return "Has de triar una competició disputada, on estiguis inscrit/a i que encara no tingui activitat.";
     }
-    return $error ?: null;
+    [$error, $durada, $marca] = Validate_ActivityResult($id_disciplina, $durada, $marca);
+    if ($error) {
+      return $error;
+    }
+    $stmt = mysqli_prepare(
+      $conn,
+      "INSERT INTO activitat (id_usuari, id_competicio, id_disciplina, durada, marca)
+           VALUES (?, ?, ?, ?, ?)"
+    );
+    mysqli_stmt_bind_param($stmt, "iiidd", $user, $id_competicio, $id_disciplina, $durada, $marca);
+    mysqli_stmt_execute($stmt);
+    mysqli_stmt_close($stmt);
+    return null;
   }
 function Get_ActivitiesFromAllUsers($user){
   global $conn;
-  $sql = "SELECT a.id_activitat, a.titol, a.tipus, a.data, a.durada, a.distancia,
+  $sql = "SELECT a.id_activitat, c.nom AS titol, c.data AS data, a.durada, a.marca,
+               d.nom AS disciplina, d.tipus_resultat, d.distancia_km AS distancia,
                u.nom, u.cognoms, u.username
         FROM activitat a
         JOIN usuari u ON u.id_usuari = a.id_usuari
+        JOIN competicio c ON c.id_competicio = a.id_competicio
+        JOIN disciplina d ON d.id_disciplina = a.id_disciplina
         WHERE a.id_usuari <> ?
-        ORDER BY a.data DESC
+        ORDER BY c.data DESC
         LIMIT 50";
   $stmt = mysqli_prepare($conn, $sql);
   mysqli_stmt_bind_param($stmt, "i", $user);
@@ -238,11 +238,14 @@ function Get_ActivitiesFromAllUsers($user){
 function Get_ActivitiesRecentActivities(){
   # Obté les 5 primeres activitats dels usuaris
   global $conn;
-  $sql = "SELECT a.id_activitat, a.tipus, a.data, a.durada, a.distancia,
+  $sql = "SELECT a.id_activitat, c.nom AS titol, c.data AS data, a.durada, a.marca,
+               d.nom AS disciplina, d.tipus_resultat, d.distancia_km AS distancia,
                u.nom, u.cognoms, u.username
         FROM activitat a
         JOIN usuari u ON u.id_usuari = a.id_usuari
-        ORDER BY a.data DESC
+        JOIN competicio c ON c.id_competicio = a.id_competicio
+        JOIN disciplina d ON d.id_disciplina = a.id_disciplina
+        ORDER BY c.data DESC
         LIMIT 5";
   $stmt = mysqli_prepare($conn, $sql);
   mysqli_stmt_execute($stmt);
@@ -362,7 +365,12 @@ function Delete_Inscripcio($id_usuari, $id_competicio) {
 # funcions per gestionar activitats ja creades
 function Get_ActivityFromUser($id_activitat, $id_usuari) {
   global $conn;
-  $sql = "SELECT * FROM activitat WHERE id_activitat = ? AND id_usuari = ?";
+  $sql = "SELECT a.*, c.nom AS titol, c.data AS data,
+                 d.nom AS disciplina, d.categoria, d.tipus_resultat, d.distancia_km AS distancia
+          FROM activitat a
+          JOIN competicio c ON c.id_competicio = a.id_competicio
+          JOIN disciplina d ON d.id_disciplina = a.id_disciplina
+          WHERE a.id_activitat = ? AND a.id_usuari = ?";
   $stmt = mysqli_prepare($conn, $sql);
   mysqli_stmt_bind_param($stmt, "ii", $id_activitat, $id_usuari);
   mysqli_stmt_execute($stmt);
@@ -372,11 +380,12 @@ function Get_ActivityFromUser($id_activitat, $id_usuari) {
   return $activitat;
 }
 
-function Update_Activity($id_activitat, $id_usuari, $titol, $data_sql, $durada, $distancia) {
+function Update_Activity($id_activitat, $id_usuari, $id_competicio, $id_disciplina, $durada, $marca) {
+  # $durada o $marca ha de ser NULL segons la disciplina (vegeu Validate_ActivityResult)
   global $conn;
-  $sql = "UPDATE activitat SET titol = ?, data = ?, durada = ?, distancia = ? WHERE id_activitat = ? AND id_usuari = ?";
+  $sql = "UPDATE activitat SET id_competicio = ?, id_disciplina = ?, durada = ?, marca = ? WHERE id_activitat = ? AND id_usuari = ?";
   $stmt = mysqli_prepare($conn, $sql);
-  mysqli_stmt_bind_param($stmt, "ssidii", $titol, $data_sql, $durada, $distancia, $id_activitat, $id_usuari);
+  mysqli_stmt_bind_param($stmt, "iiddii", $id_competicio, $id_disciplina, $durada, $marca, $id_activitat, $id_usuari);
   $ok = mysqli_stmt_execute($stmt);
   mysqli_stmt_close($stmt);
   return $ok;

@@ -12,20 +12,26 @@ if (!$user) {
 }
 $username = $user['username'];
 
+// Competicions on l'usuari està inscrit (l'activitat s'hi ha de vincular)
+$competicions = Get_CompetitionsForActivity($_SESSION['user']);
+$disciplines = Get_Disciplines();
+$error = null;
+
+// Valors del formulari (es mantenen si hi ha error)
+$v_disciplina = (int) ($_POST['id_disciplina'] ?? 0);
+$v_hores = $_POST['hores'] ?? '';
+$v_min   = $_POST['minuts'] ?? '';
+$v_seg   = $_POST['segons'] ?? '';
+$v_marca = $_POST['marca'] ?? '';
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $titol = $_POST['titol'] ?? '';
-    $tipus = $_POST['tipus'];
-    $data  = $_POST['data'];
-    $dist  = str_replace(',', '.', $_POST['distancia']);
-    $hores = (int) ($_POST['hores'] ?? 0);
-    $min   = (int) ($_POST['minuts'] ?? 0);
-    $seg   = (int) ($_POST['segons'] ?? 0);
-    
-    $durada = $hores * 3600 + $min * 60 + $seg; // es guarda en segons
-    $data_sql = str_replace('T', ' ', $data) . ':00';
-    $error=NewActivity($_SESSION['user'],titleActivity($titol,(int) date('H', strtotime($data)),$tipus),$tipus,$data,$data_sql,$durada,$dist);
-    if(!isset($error)){
+    $id_competicio = (int) ($_POST['id_competicio'] ?? 0);
+    [$durada, $marca] = Read_ActivityResultFromPost();
+    // La data de l'activitat és la de la competició; la distància, la de la disciplina
+    $error = NewActivity($_SESSION['user'], $id_competicio, $v_disciplina, $durada, $marca);
+    if (!isset($error)) {
         header("Location: profile.php");
+        exit;
     }
 }
 ?>
@@ -76,45 +82,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </div>
                 </header>
 
+                <?php if ($error): ?>
+                    <p class="hint" style="color:#c0392b"><?php echo $error ?></p>
+                <?php endif ?>
+
+                <?php if (empty($competicions)): ?>
+                    <p>No tens cap competició disputada pendent d'activitat. Només pots afegir una activitat per competició, un cop s'ha disputat i si hi estaves inscrit/a.</p>
+                    <div class="actions">
+                        <a href="calendari.php" class="button primary">Veure el calendari</a>
+                        <a href="profile.php" class="button">Cancel·lar</a>
+                    </div>
+                <?php else: ?>
                 <form method="post" action="afegir_activitat.php">
                     <div class="field">
-                            <label for="titol">Nom de l'acitivitat</label>
-                            <input type="text" id="titol" name="titol" placeholder="Ex: Morning Run">
-                        </div>
-                    <div class="fields">
-                        <div class="field">
-                            <label for="tipus">Tipus</label>
-                            <select id="tipus" name="tipus" required>
-                                <option value="Run">Córrer</option>
-                                <option value="Trail">Trail</option>
-                                <option value="Ciclying">Ciclisme</option>
-                                <option value="Walk">Caminar</option>
-                            </select>
-                        </div>
-                        <div class="field">
-                            <label for="distancia">Distància (km)</label>
-                            <input type="text" id="distancia" name="distancia" inputmode="decimal" placeholder="p. ex. 10.5" required>
-                        </div>
-                        <div class="field full">
-                            <label for="data">Data i hora</label>
-                            <input type="datetime-local" id="data" name="data" required>
-                        </div>
-                        <div class="field full">
-                            <label for="hores">Temps</label>
-                            <div class="fields triple">
-                                <input type="number" id="hores" name="hores" min="0" placeholder="h" aria-label="Hores" required>
-                                <input type="number" name="minuts" min="0" max="59" placeholder="min" aria-label="Minuts" required>
-                                <input type="number" name="segons" min="0" max="59" placeholder="s" aria-label="Segons" required>
-                            </div>
-                            <p class="hint">Hores, minuts i segons. Posa 0 si no n'hi ha.</p>
-                        </div>
+                        <label for="id_competicio">Competició</label>
+                        <select id="id_competicio" name="id_competicio" required>
+                            <?php foreach ($competicions as $c): ?>
+                                <option value="<?php echo $c['id_competicio'] ?>" <?php echo (isset($id_competicio) && $id_competicio == $c['id_competicio']) ? 'selected' : '' ?>>
+                                    <?php echo htmlspecialchars($c['nom']) ?> (<?php echo $c['data_fmt'] ?>)
+                                </option>
+                            <?php endforeach ?>
+                        </select>
+                        <p class="hint">La data de l'activitat és la de la competició.</p>
                     </div>
+                    <?php include("includes/camps_resultat.php"); ?>
 
                     <div class="actions">
                         <button type="submit" class="button primary">Desar</button>
                         <a href="profile.php" class="button">Cancel·lar</a>
                     </div>
                 </form>
+                <?php endif ?>
             </article>
         </main>
 

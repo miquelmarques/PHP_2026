@@ -19,6 +19,21 @@ if (!$activitat) {
 }
 
 $error = null;
+$competicions = Get_CompetitionsForActivity($id_usuari, $id_activitat);
+$disciplines = Get_Disciplines();
+
+// Valors per omplir el formulari a partir de l'activitat desada
+$v_disciplina = (int) $activitat['id_disciplina'];
+$v_hores = $v_min = $v_seg = $v_marca = '';
+if ($activitat['durada'] !== null) {
+    $segons_total = (float) $activitat['durada'];
+    $v_hores = intdiv((int) $segons_total, 3600);
+    $v_min   = intdiv((int) $segons_total % 3600, 60);
+    $v_seg   = rtrim(rtrim(number_format($segons_total - $v_hores * 3600 - $v_min * 60, 2, '.', ''), '0'), '.');
+}
+if ($activitat['marca'] !== null) {
+    $v_marca = rtrim(rtrim(number_format((float) $activitat['marca'], 2, '.', ''), '0'), '.');
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accio'] ?? '') === 'eliminar') {
     if (Delete_Activity($id_activitat, $id_usuari)) {
@@ -27,45 +42,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accio'] ?? '') === 'elimin
     }
     $error = "No s'ha pogut eliminar l'activitat. Torna-ho a provar.";
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $titol = trim($_POST['titol'] ?? '');
-    $data  = $_POST['data'] ?? '';
-    $dist  = str_replace(',', '.', $_POST['distancia'] ?? '');
-    $hores = (int) ($_POST['hores'] ?? 0);
-    $min   = (int) ($_POST['minuts'] ?? 0);
-    $seg   = (int) ($_POST['segons'] ?? 0);
-    $durada = $hores * 3600 + $min * 60 + $seg; // es guarda en segons
+    $id_competicio = (int) ($_POST['id_competicio'] ?? 0);
+    $id_disciplina = (int) ($_POST['id_disciplina'] ?? 0);
+    [$durada, $marca] = Read_ActivityResultFromPost();
 
-    if ($titol === '' || mb_strlen($titol) > 25) {
-        $error = "El títol és obligatori i ha de tenir com a màxim 25 caràcters.";
-    } elseif (!is_numeric($dist) || (float) $dist < 0) {
-        $error = "La distància no és vàlida.";
-    } elseif ($durada <= 0) {
-        $error = "El temps ha de ser més gran que 0.";
-    } elseif (!strtotime($data)) {
-        $error = "La data no és vàlida.";
+    if (!Is_CompetitionAvailableForActivity($id_usuari, $id_competicio, $id_activitat)) {
+        $error = "Has de triar una competició disputada, on estiguis inscrit/a i que encara no tingui activitat.";
     } else {
-        $data_sql = date('Y-m-d H:i:s', strtotime($data));
-        if (Update_Activity($id_activitat, $id_usuari, $titol, $data_sql, $durada, (float) $dist)) {
-            header("Location: profile.php");
-            exit;
+        // Temps o marca segons la disciplina; la data és la de la competició
+        [$error, $durada, $marca] = Validate_ActivityResult($id_disciplina, $durada, $marca);
+        if (!$error) {
+            if (Update_Activity($id_activitat, $id_usuari, $id_competicio, $id_disciplina, $durada, $marca)) {
+                header("Location: profile.php");
+                exit;
+            }
+            $error = "No s'ha pogut desar l'activitat. Torna-ho a provar.";
         }
-        $error = "No s'ha pogut desar l'activitat. Torna-ho a provar.";
     }
 
     // Si hi ha error, es mantenen els valors que ha escrit l'usuari
-    $activitat['titol'] = $titol;
-    $activitat['distancia'] = $dist;
-    $activitat['data'] = $data;
-    $activitat['durada'] = $durada;
+    $activitat['id_competicio'] = $id_competicio;
+    $v_disciplina = $id_disciplina;
+    $v_hores = $_POST['hores'] ?? '';
+    $v_min   = $_POST['minuts'] ?? '';
+    $v_seg   = $_POST['segons'] ?? '';
+    $v_marca = $_POST['marca'] ?? '';
 }
-
-// Valors per omplir el formulari
-$segons_total = (int) $activitat['durada'];
-$v_hores = intdiv($segons_total, 3600);
-$v_min   = intdiv($segons_total % 3600, 60);
-$v_seg   = $segons_total % 60;
-$v_data  = $activitat['data'] ? date('Y-m-d\TH:i', strtotime($activitat['data'])) : '';
-$v_dist  = rtrim(rtrim(number_format((float) $activitat['distancia'], 2, '.', ''), '0'), '.');
 ?>
 <!DOCTYPE html>
 <html lang="ca">
@@ -110,7 +112,7 @@ $v_dist  = rtrim(rtrim(number_format((float) $activitat['distancia'], 2, '.', ''
                 <header>
                     <div class="title">
                         <h2>Modificar activitat</h2>
-                        <p><?php echo $activitat['tipus'] ?></p>
+                        <p><?php echo htmlspecialchars($activitat['disciplina']) ?></p>
                     </div>
                 </header>
 
@@ -120,28 +122,17 @@ $v_dist  = rtrim(rtrim(number_format((float) $activitat['distancia'], 2, '.', ''
 
                 <form method="post" action="editar_activitat.php?id=<?php echo $id_activitat ?>">
                     <div class="field">
-                        <label for="titol">Nom de l'activitat</label>
-                        <input type="text" id="titol" name="titol" maxlength="25" value="<?php echo $activitat['titol'] ?>" required>
+                        <label for="id_competicio">Competició</label>
+                        <select id="id_competicio" name="id_competicio" required>
+                            <?php foreach ($competicions as $c): ?>
+                                <option value="<?php echo $c['id_competicio'] ?>" <?php echo $activitat['id_competicio'] == $c['id_competicio'] ? 'selected' : '' ?>>
+                                    <?php echo htmlspecialchars($c['nom']) ?> (<?php echo $c['data_fmt'] ?>)
+                                </option>
+                            <?php endforeach ?>
+                        </select>
+                        <p class="hint">La data de l'activitat és la de la competició.</p>
                     </div>
-                    <div class="fields">
-                        <div class="field">
-                            <label for="distancia">Distància (km)</label>
-                            <input type="text" id="distancia" name="distancia" inputmode="decimal" value="<?php echo $v_dist ?>" required>
-                        </div>
-                        <div class="field">
-                            <label for="data">Data i hora</label>
-                            <input type="datetime-local" id="data" name="data" value="<?php echo $v_data ?>" required>
-                        </div>
-                        <div class="field full">
-                            <label for="hores">Temps</label>
-                            <div class="fields triple">
-                                <input type="number" id="hores" name="hores" min="0" value="<?php echo $v_hores ?>" aria-label="Hores" required>
-                                <input type="number" name="minuts" min="0" max="59" value="<?php echo $v_min ?>" aria-label="Minuts" required>
-                                <input type="number" name="segons" min="0" max="59" value="<?php echo $v_seg ?>" aria-label="Segons" required>
-                            </div>
-                            <p class="hint">Hores, minuts i segons.</p>
-                        </div>
-                    </div>
+                    <?php include("includes/camps_resultat.php"); ?>
 
                     <div class="actions">
                         <button type="submit" class="button primary">Desar canvis</button>

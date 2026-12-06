@@ -172,12 +172,8 @@ if(isset($_SESSION['user'])){
                 <ul class="posts">
                      <?php
                     foreach ($activitats as $a) {
-                        $segons = (int) $a['durada'];
-                        $h = intdiv($segons, 3600);
-                        $m = intdiv($segons % 3600, 60);
-                        $s = $segons % 60;
-                        $temps = $h > 0 ? sprintf('%dh%02dm%02ds', $h, $m, $s) : sprintf('%dm%02ds', $m, $s);
-                        $dist  = rtrim(rtrim(number_format((float) $a['distancia'], 2, '.', ''), '0'), '.');
+                        $resultat = Format_Resultat($a);
+                        $detall = htmlspecialchars($a['disciplina']) . ($a['tipus_resultat'] === 'marca' ? ': ' : ' en ') . $resultat;
                         $inicials = strtoupper(mb_substr($a['nom'], 0, 1) . mb_substr($a['cognoms'], 0, 1));
                         $date = strtotime($a['data']);  // Converteix string → timestamp
                         $diferencia =  time() - $date;
@@ -193,7 +189,7 @@ if(isset($_SESSION['user'])){
                         echo '<li>
                         <span class="avatar" aria-hidden="true">'.$inicials.'</span>
                         <p><strong>'.$a['nom'] . ' ' . $a['cognoms'].'</strong> ha registrat una activitat nova!
-                            <span class="detail">'.$dist.' Km en '.$temps.'</span>
+                            <span class="detail">'.$detall.'</span>
                             <span class="when">fa '.$antiguitat.'</span>
                         </p>
                     </li>';

@@ -60,19 +60,15 @@ $activitats = Get_ActivitiesFromAllUsers($_SESSION['user']);
         <?php endif; ?>
 
         <?php foreach ($activitats as $a):
-            $segons = (int) $a['durada'];
-            $h = intdiv($segons, 3600);
-            $m = intdiv($segons % 3600, 60);
-            $s = $segons % 60;
-            $temps = $h > 0 ? sprintf('%dh%02dm%02ds', $h, $m, $s) : sprintf('%dm%02ds', $m, $s);
-            $dist  = rtrim(rtrim(number_format((float) $a['distancia'], 2, '.', ''), '0'), '.');
+            $resultat = Format_Resultat($a);
+            $dist  = Format_Distancia($a['distancia']);
             $inicials = strtoupper(mb_substr($a['nom'], 0, 1) . mb_substr($a['cognoms'], 0, 1));
         ?>
             <article class="post feed">
                 <header>
                     <div class="title">
-                        <h2><span class="icon" aria-hidden="true"></span><?php echo $a['titol'] ?></h2>
-                        <p><?php echo $a['tipus'] ?> · <?php echo date('d/m/Y H:i', strtotime($a['data'])) ?></p>
+                        <h2><span class="icon" aria-hidden="true"></span><?php echo htmlspecialchars($a['titol']) ?></h2>
+                        <p><?php echo htmlspecialchars($a['disciplina']) ?> · <?php echo date('d/m/Y H:i', strtotime($a['data'])) ?></p>
                     </div>
                     <div class="meta">
                         <span class="author">
@@ -83,9 +79,9 @@ $activitats = Get_ActivitiesFromAllUsers($_SESSION['user']);
                 </header>
 
                 <footer>
-                    <span class="distance"><?php echo $dist ?> km</span>
+                    <span class="distance"><?php echo $dist !== '' ? $dist : htmlspecialchars($a['disciplina']) ?></span>
                     <ul class="stats">
-                        <li><b><?php echo $temps ?></b> Temps</li>
+                        <li><b><?php echo $resultat ?></b> <?php echo $a['tipus_resultat'] === 'marca' ? 'Marca' : 'Temps' ?></li>
                     </ul>
                 </footer>
             </article>

@@ -31,13 +31,7 @@ $activitats = get_NewestActivites();
 $pb = get_PBActivitat();
 $pb_text = 'Sense marca';
 if ($pb) {
-    $dist = rtrim(rtrim(number_format((float)$pb['distancia'], 2, '.', ''), '0'), '.');
-    $segons = (int) $pb['durada'];
-    $h = intdiv($segons, 3600);
-    $m = intdiv($segons % 3600, 60);
-    $s = $segons % 60;
-    $temps = $h > 0 ? sprintf('%dh%02dm%02ds', $h, $m, $s) : sprintf('%dm%02ds', $m, $s);
-    $pb_text = $dist . 'K:' . $temps;
+    $pb_text = $pb['disciplina'] . ': ' . Format_Temps($pb['durada']);
 }
 
 
@@ -115,20 +109,16 @@ if ($pb) {
                     echo "<p>Encara no has afegit cap activitat.</p>";
                 }
                 foreach ($activitats as $a) {
-                    $segons = (int) $a['durada'];
-                    $h = intdiv($segons, 3600);
-                    $m = intdiv($segons % 3600, 60);
-                    $s = $segons % 60;
-                    $temps = $h > 0 ? sprintf('%dh%02dm%02ds', $h, $m, $s) : sprintf('%dm%02ds', $m, $s);
-                    $dist  = rtrim(rtrim(number_format((float) $a['distancia'], 2, '.', ''), '0'), '.');
+                    $resultat = Format_Resultat($a);
+                    $dist  = Format_Distancia($a['distancia']);
                     $data  = date('d/m/Y H:i', strtotime($a['data']));
                     ?>
                     <div class="activity">
                         <div class="body">
-                            <strong><?php echo $a['titol'] ?></strong>
-                            <span><?php echo $a['tipus'] ?> · <?php echo $data ?> · <?php echo $temps ?></span>
+                            <strong><?php echo htmlspecialchars($a['titol']) ?></strong>
+                            <span><?php echo htmlspecialchars($a['disciplina']) ?> · <?php echo $data ?> · <?php echo $resultat ?></span>
                         </div>
-                        <span class="distance"><?php echo $dist ?> km</span>
+                        <span class="distance"><?php echo $dist !== '' ? $dist : $resultat ?></span>
                         <a href="editar_activitat.php?id=<?php echo $a['id_activitat'] ?>" class="button small">Modificar</a>
                     </div>
                     <?php

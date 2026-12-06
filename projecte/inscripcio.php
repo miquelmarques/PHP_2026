@@ -137,7 +137,7 @@ $any = date('Y', strtotime($competicio['data']));
                             <span class="button small" aria-disabled="true">✓ Ja hi estàs inscrit/a</span>
                             <?php if (!$passada): ?>
                                 <button type="submit" name="accio" value="cancelar" class="button small danger"
-                                    onclick="return confirm('Segur que vols cancel·lar la inscripció?')">Cancel·lar inscripció</button>
+                                    onclick="return confirm('Segur que vols cancel·lar la inscripció? També s\'eliminaran les activitats vinculades a aquesta competició.')">Cancel·lar inscripció</button>
                             <?php endif ?>
                         <?php elseif (!$passada): ?>
                             <button type="submit" name="accio" value="inscriure" class="button primary">Confirmar inscripció</button>
