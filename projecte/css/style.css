@@ -1195,6 +1195,60 @@ input[type="checkbox"] {
     cursor: pointer;
 }
 
+/* Disciplines d'una competició (formularis d'admin i d'admin del club) */
+.disciplines-competicio {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.disciplines-competicio > legend {
+    margin: 0 0 0.5rem;
+    padding: 0;
+    color: var(--navy);
+    font-family: var(--font-head);
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+}
+
+.disciplines-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: 1rem;
+    margin-top: 0.75rem;
+}
+
+.disciplina-grup {
+    min-width: 0;
+    margin: 0;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--field);
+}
+
+.disciplina-grup[hidden] {
+    display: none;
+}
+
+.disciplina-grup legend {
+    padding: 0 0.35rem;
+    color: var(--orange-ink);
+    font-family: var(--font-head);
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.disciplina-grup .check {
+    margin: 0.3rem 0;
+    font-size: 0.9rem;
+}
+
 .form-foot {
     display: flex;
     flex-wrap: wrap;

@@ -4,13 +4,17 @@ CREATE DATABASE athnet
     COLLATE utf8mb4_unicode_ci;
 USE athnet;
 
+-- id_admin: usuari administrador del club (gestiona els membres i les competicions del club).
+-- Un usuari pot administrar com a màxim un club.
 CREATE TABLE club (
     id_club        INT UNSIGNED NOT NULL AUTO_INCREMENT,
     nom            VARCHAR(100) NOT NULL,
     ciutat         VARCHAR(100),
+    id_admin       INT UNSIGNED NULL,
     data_creacio   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id_club),
-    UNIQUE KEY uq_club_nom (nom)
+    UNIQUE KEY uq_club_nom (nom),
+    UNIQUE KEY uq_club_admin (id_admin)
 );
 
 
@@ -35,7 +39,14 @@ CREATE TABLE usuari (
         ON DELETE SET NULL ON UPDATE CASCADE
 );
 
+-- club i usuari es referencien mútuament: la clau de l'administrador s'afegeix ara que existeix usuari
+ALTER TABLE club
+    ADD CONSTRAINT fk_club_admin
+        FOREIGN KEY (id_admin) REFERENCES usuari (id_usuari)
+        ON DELETE SET NULL ON UPDATE CASCADE;
 
+
+-- id_club: club que organitza la competició (NULL si l'ha creada l'administrador general)
 CREATE TABLE competicio (
     id_competicio  INT UNSIGNED  NOT NULL AUTO_INCREMENT,
     nom            VARCHAR(150)  NOT NULL,
@@ -43,7 +54,12 @@ CREATE TABLE competicio (
     ubicacio       VARCHAR(150),
     distancia_km   DECIMAL(8,2),
     tipus          VARCHAR(50)   NOT NULL DEFAULT 'Ruta',
-    PRIMARY KEY (id_competicio)
+    id_club        INT UNSIGNED  NULL,
+    PRIMARY KEY (id_competicio),
+    KEY idx_competicio_club (id_club),
+    CONSTRAINT fk_competicio_club
+        FOREIGN KEY (id_club) REFERENCES club (id_club)
+        ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 CREATE TABLE inscripcio (
@@ -126,6 +142,20 @@ INSERT INTO disciplina (nom, categoria, tipus_resultat, distancia_km) VALUES
 ('Contrarellotge 40 km',     'Ciclisme',    'temps', 40.000),
 ('Quilòmetre en pista',      'Ciclisme',    'temps', 1.000),
 ('Persecució 4 km',          'Ciclisme',    'temps', 4.000);
+
+-- Disciplines que es disputen en cada competició (una competició en pot tenir diverses)
+CREATE TABLE competicio_disciplina (
+    id_competicio  INT UNSIGNED NOT NULL,
+    id_disciplina  INT UNSIGNED NOT NULL,
+    PRIMARY KEY (id_competicio, id_disciplina),
+    KEY idx_competicio_disciplina_disciplina (id_disciplina),
+    CONSTRAINT fk_competicio_disciplina_competicio
+        FOREIGN KEY (id_competicio) REFERENCES competicio (id_competicio)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_competicio_disciplina_disciplina
+        FOREIGN KEY (id_disciplina) REFERENCES disciplina (id_disciplina)
+        ON DELETE RESTRICT ON UPDATE CASCADE
+);
 
 -- Tota activitat va vinculada a una inscripció (usuari + competició),
 -- amb una sola activitat per competició i usuari.

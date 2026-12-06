@@ -8,40 +8,31 @@ if (!$user || !Is_Admin()) {
     exit;
 }
 
-$tipus_valids = ['Ruta' => 'Ruta', 'Pista' => 'Pista', 'Cros' => 'Cros (XC)', 'Trail' => 'Trail'];
+// validar_competicio() i Get_TipusCompeticio() són a config/competicions/competicio.php
+$tipus_valids = Get_TipusCompeticio();
 $missatge = null;
 $error = null;
-
-// Valida les dades del formulari de competició; retorna un array de dades o un missatge d'error
-function validar_competicio($tipus_valids) {
-    $nom = trim($_POST['nom'] ?? '');
-    $data = trim($_POST['data'] ?? '');
-    $ubicacio = trim($_POST['ubicacio'] ?? '');
-    $distancia = ($_POST['distancia_km'] ?? '') === '' ? null : (float) $_POST['distancia_km'];
-    $tipus = $_POST['tipus'] ?? '';
-    $dt = DateTime::createFromFormat('Y-m-d\TH:i', $data);
-    if ($nom === '' || mb_strlen($nom) > 150) return "El nom és obligatori (màxim 150 caràcters).";
-    if (!$dt) return "La data no és vàlida.";
-    if (!isset($tipus_valids[$tipus])) return "El tipus de prova no és vàlid.";
-    if ($distancia !== null && $distancia < 0) return "La distància no pot ser negativa.";
-    return [$nom, $dt->format('Y-m-d H:i:s'), $ubicacio === '' ? null : $ubicacio, $distancia, $tipus];
-}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $accio = $_POST['accio'] ?? '';
     if ($accio === 'afegir_competicio' || $accio === 'modificar_competicio') {
         $dades = validar_competicio($tipus_valids);
+        // Disciplines marcades, validades segons el tipus de prova ($dades[4])
+        $ids_disciplines = is_string($dades) ? [] : validar_disciplines_competicio($dades[4]);
         if (is_string($dades)) {
             $error = $dades;
+        } elseif (is_string($ids_disciplines)) {
+            $error = $ids_disciplines;
         } elseif ($accio === 'afegir_competicio') {
-            if (New_Competition(...$dades)) {
+            $id_nova = New_Competition(...$dades);
+            if ($id_nova && Set_CompetitionDisciplines($id_nova, $ids_disciplines)) {
                 header("Location: admin.php?ok=afegida#competicions");
                 exit;
             }
             $error = "No s'ha pogut afegir la competició.";
         } else {
             $id = (int) ($_POST['id_competicio'] ?? 0);
-            if ($id > 0 && Update_Competition($id, ...$dades)) {
+            if ($id > 0 && Update_Competition($id, ...$dades) && Set_CompetitionDisciplines($id, $ids_disciplines)) {
                 header("Location: admin.php?ok=modificada#competicions");
                 exit;
             }
@@ -61,7 +52,15 @@ if (isset($_GET['editar'])) {
     }
 }
 
-function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
+// Disciplines marcades a cada formulari (si hi ha hagut error es mantenen les que s'havien marcat)
+$disciplines = Get_Disciplines();
+$accio_post = $_POST['accio'] ?? '';
+$disciplines_post = array_map('intval', (array) ($_POST['disciplines'] ?? []));
+$sel_nova = $accio_post === 'afegir_competicio' ? $disciplines_post : [];
+$sel_editar = [];
+if ($editar) {
+    $sel_editar = $accio_post === 'modificar_competicio' ? $disciplines_post : Get_CompetitionDisciplineIds((int) $editar['id_competicio']);
+}
 ?>
 <!DOCTYPE html>
 <html lang="ca">
@@ -89,6 +88,7 @@ function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
                 <li><a href="resultats.php">Resultats</a></li>
                 <li><a href="classificacio.php">Classificació</a></li>
                 <li><a href="admin.php" class="active">Admin</a></li>
+                <?php if (Is_ClubAdmin()): ?><li><a href="admin_club.php">Club</a></li><?php endif; ?>
             </ul>
         </nav>
         <nav class="main" aria-label="Compte">
@@ -294,6 +294,7 @@ function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
                                 <td>
                                     <strong><?= h($c['nom']) ?></strong>
                                     <span class="sub"><?= h($c['ubicacio'] ?? '') ?></span>
+                                    <span class="sub"><?= h($c['disciplines'] ?? 'Sense disciplines') ?></span>
                                 </td>
                                 <td class="hide-sm"><span class="tag"><?= h($c['tipus']) ?></span></td>
                                 <td class="num hide-sm"><?= $c['distancia_km'] !== null ? number_format((float) $c['distancia_km'], 2, ',', '.') : '—' ?></td>
@@ -355,6 +356,7 @@ function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
                                 <?php endforeach; ?>
                             </select>
                         </div>
+                        <?php $seleccionades = $sel_editar; $prefix = 'edit'; include("includes/camps_disciplines_competicio.php"); ?>
                     </div>
 
                     <div class="actions">
@@ -401,6 +403,7 @@ function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
                                 <?php endforeach; ?>
                             </select>
                         </div>
+                        <?php $seleccionades = $sel_nova; $prefix = 'nou'; include("includes/camps_disciplines_competicio.php"); ?>
                     </div>
 
                     <div class="actions">

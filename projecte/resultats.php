@@ -25,6 +25,7 @@
                 <li><a href="resultats.php" class="active">Resultats</a></li>
                 <li><a href="classificacio.php">Classificació</a></li>
                 <?php if (Is_Admin()): ?><li><a href="admin.php">Admin</a></li><?php endif; ?>
+                <?php if (Is_ClubAdmin()): ?><li><a href="admin_club.php">Club</a></li><?php endif; ?>
             </ul>
         </nav>
         <nav class="main" aria-label="Compte">
