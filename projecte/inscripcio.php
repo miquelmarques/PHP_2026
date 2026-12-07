@@ -1,6 +1,6 @@
 <?php
 session_start();
-include("config/config.php");
+include_once("config/config.php");
 
 // Cal haver iniciat sessió per inscriure's
 if (!isset($_SESSION['user'])) {
@@ -26,19 +26,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $accio = $_POST['accio'] ?? '';
     if ($accio === 'inscriure') {
         if ($passada) {
-            $error = "Aquesta prova ja s'ha disputat, no t'hi pots inscriure.";
+            $error = missatge_error('competicio_passada');
         } elseif (Is_UserInscrit($id_usuari, $id_competicio)) {
-            $error = "Ja estàs inscrit/a a aquesta prova.";
+            $error = missatge_error('ja_inscrit');
         } elseif (New_Inscripcio($id_usuari, $id_competicio)) {
             $missatge = "Inscripció feta! Ens veiem a la sortida.";
         } else {
-            $error = "No s'ha pogut fer la inscripció. Torna-ho a provar.";
+            $error = missatge_error('no_desat');
         }
     } elseif ($accio === 'cancelar') {
-        if (Delete_Inscripcio($id_usuari, $id_competicio)) {
+        // No es pot cancel·lar si hi ha una activitat registrada en aquesta prova (element relacionat)
+        if (Has_ActivityInCompetition($id_usuari, $id_competicio)) {
+            $error = missatge_error('inscripcio_amb_activitat');
+        } elseif (Delete_Inscripcio($id_usuari, $id_competicio)) {
             $missatge = "Has cancel·lat la inscripció.";
         } else {
-            $error = "No s'ha pogut cancel·lar la inscripció.";
+            $error = missatge_error('no_desat');
         }
     }
 }
@@ -110,9 +113,7 @@ $any = date('Y', strtotime($competicio['data']));
                     </div>
                 </header>
 
-                <?php if ($error): ?>
-                    <p class="no-activities" style="color:#c0392b"><?php echo $error ?></p>
-                <?php endif ?>
+                <?php mostrar_errors($error); ?>
                 <?php if ($missatge): ?>
                     <p class="no-activities" style="color:#27ae60"><?php echo $missatge ?></p>
                 <?php endif ?>
@@ -138,7 +139,7 @@ $any = date('Y', strtotime($competicio['data']));
                             <span class="button small" aria-disabled="true">✓ Ja hi estàs inscrit/a</span>
                             <?php if (!$passada): ?>
                                 <button type="submit" name="accio" value="cancelar" class="button small danger"
-                                    onclick="return confirm('Segur que vols cancel·lar la inscripció? També s\'eliminaran les activitats vinculades a aquesta competició.')">Cancel·lar inscripció</button>
+                                    onclick="return confirm('Segur que vols cancel·lar la inscripció?')">Cancel·lar inscripció</button>
                             <?php endif ?>
                         <?php elseif (!$passada): ?>
                             <button type="submit" name="accio" value="inscriure" class="button primary">Confirmar inscripció</button>

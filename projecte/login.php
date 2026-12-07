@@ -1,17 +1,25 @@
 <?php
-include("config/config.php");
-function iniciar_sessio()
-{
-    session_start();
-    if (isset($_SESSION["user"])) {
-        header("Location: profile.php");
-    } else {
-        return login_athnet();
-    }
+session_start();
+include_once("config/config.php");
+
+// Si ja ha iniciat sessió, no cal tornar a entrar
+if (isset($_SESSION["user"])) {
+    header("Location: profile.php");
+    exit;
 }
+
+// Si s'envia el formulari, login_athnet() comprova les dades.
+// Si són correctes va al perfil; si no, retorna la llista d'errors.
+$errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $result = iniciar_sessio();
+    $errors = login_athnet();
 }
+
+// Correu escrit (es manté si hi ha hagut error)
+$email = $_POST['email'] ?? '';
+
+// Missatge quan s'acaba de crear un compte (ve de registre.php)
+$compte_creat = isset($_GET['registrat']);
 ?>
 <!DOCTYPE html>
 <html lang="ca">
@@ -40,11 +48,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </div>
                 </header>
 
+                <?php if ($compte_creat): ?>
+                <div class="notice success" role="status"><p>Compte creat! Ja pots iniciar sessió.</p></div>
+                <?php endif; ?>
+
+                <?php mostrar_errors($errors); ?>
+
                 <form method="POST" action="login.php">
                     <div class="fields">
                         <div class="field full">
                             <label for="email">Correu electrònic</label>
-                            <input type="email" id="email" name="email" placeholder="el-teu@correu.com" required>
+                            <input type="email" id="email" name="email" placeholder="el-teu@correu.com" value="<?php echo htmlspecialchars($email); ?>" required>
                         </div>
                         <div class="field full">
                             <label for="password">Contrasenya</label>
@@ -59,15 +73,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     <button type="submit" class="button primary fit">Iniciar Sessió</button>
                 </form>
-
-                <div class="form-message">
-                    <?php
-                    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-                    if ($result) {
-                        echo "<p style='color: red;'>Error: Usuari o Contrassenya Incorrecte</p>";
-                    }}
-                    ?>
-                </div>
 
                 <div class="form-foot">
                     <p>No tens compte? <a href="registre.php">Registra't gratis</a></p>

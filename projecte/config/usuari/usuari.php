@@ -1,78 +1,195 @@
 <?php
 # Funcions d'usuaris: sessió, registre, rols i gestió dels membres d'un club
 
+// Inicia la sessió amb el correu i la contrasenya del formulari.
+// Si va bé, va al perfil. Si no, retorna la llista d'errors.
 function login_athnet()
 {
-  global $conn;
-  if (!isset($_POST["email"], $_POST["password"])) {
-    return 1;
+  $email = trim($_POST['email'] ?? '');
+  $password = $_POST['password'] ?? '';
+  $errors = [];
+
+  // 1. Camps buits i format del correu
+  if (esta_buit($email)) {
+    $errors[] = missatge_error('camp_buit', 'Correu electrònic');
+  } elseif (!es_email_valid($email)) {
+    $errors[] = missatge_error('email_no_valid');
+  }
+  if (esta_buit($password)) {
+    $errors[] = missatge_error('camp_buit', 'Contrasenya');
+  }
+  if (count($errors) > 0) {
+    return $errors;
   }
 
-  $stmt = mysqli_prepare($conn, "SELECT id_usuari, password FROM usuari WHERE email = ?");
-  if (!$stmt) {
-    die("Problemes en iniciar sessió: " . mysqli_error($conn));
+  // 2. L'usuari existeix?
+  $usuari = Get_UserByEmail($email);
+  if (!$usuari) {
+    return [missatge_error('usuari_no_existeix', '', $email)];
   }
 
-  mysqli_stmt_bind_param($stmt, "s", $_POST["email"]);
-  if (!mysqli_stmt_execute($stmt)) {
-    $error = mysqli_stmt_error($stmt);
-    mysqli_stmt_close($stmt);
-    die("Problemes en iniciar sessió: " . $error);
+  // 3. La contrasenya és correcta?
+  if (!password_verify($password, $usuari['password'])) {
+    return [missatge_error('contrasenya_incorrecta')];
   }
 
-  mysqli_stmt_bind_result($stmt, $id_usuari, $password_hash);
-  if (mysqli_stmt_fetch($stmt) && password_verify($_POST["password"], $password_hash)) {
-    $_SESSION["user"] = $id_usuari;
-    mysqli_stmt_close($stmt);
-    header("Location: profile.php");
-    exit;
-  }
-
-  mysqli_stmt_close($stmt);
-  return 1;
+  $_SESSION['user'] = $usuari['id_usuari'];
+  header("Location: profile.php");
+  exit;
 }
+
+// Crea un compte nou amb les dades del formulari de registre.
+// Si va bé, retorna una llista buida. Si no, retorna la llista d'errors.
 function register_athnet()
 {
   global $conn;
 
-  $required = ['nom', 'cognoms', 'username', 'email', 'password', 'password_confirm', 'data_naixement'];
-  foreach ($required as $field) {
-    if (empty($_POST[$field])) {
-      return 0;
+  $nom = trim($_POST['nom'] ?? '');
+  $cognoms = trim($_POST['cognoms'] ?? '');
+  $username = trim($_POST['username'] ?? '');
+  $email = trim($_POST['email'] ?? '');
+  $password = $_POST['password'] ?? '';
+  $password_confirm = $_POST['password_confirm'] ?? '';
+  $data_naixement = $_POST['data_naixement'] ?? '';
+  $nom_club = trim($_POST['club'] ?? '');
+  $errors = [];
+
+  // 1. Nom i cognoms
+  if (esta_buit($nom)) {
+    $errors[] = missatge_error('camp_buit', 'Nom');
+  } elseif (es_massa_llarg($nom, 50)) {
+    $errors[] = missatge_error('massa_llarg', 'Nom', 50);
+  }
+  if (esta_buit($cognoms)) {
+    $errors[] = missatge_error('camp_buit', 'Cognoms');
+  } elseif (es_massa_llarg($cognoms, 100)) {
+    $errors[] = missatge_error('massa_llarg', 'Cognoms', 100);
+  }
+
+  // 2. Nom d'usuari: obligatori, sense espais ni símbols estranys, i que no estigui agafat
+  if (esta_buit($username)) {
+    $errors[] = missatge_error('camp_buit', "Nom d'usuari");
+  } elseif (es_massa_llarg($username, 50)) {
+    $errors[] = missatge_error('massa_llarg', "Nom d'usuari", 50);
+  } elseif (!preg_match('/^[a-zA-Z0-9._-]+$/', $username)) {
+    $errors[] = missatge_error('username_no_valid');
+  } elseif (Exists_Username($username)) {
+    $errors[] = missatge_error('username_repetit', '', $username);
+  }
+
+  // 3. Correu: obligatori, amb format vàlid, i que no tingui ja un compte
+  if (esta_buit($email)) {
+    $errors[] = missatge_error('camp_buit', 'Correu electrònic');
+  } elseif (!es_email_valid($email)) {
+    $errors[] = missatge_error('email_no_valid');
+  } elseif (Exists_Email($email)) {
+    $errors[] = missatge_error('email_repetit', '', $email);
+  }
+
+  // 4. Contrasenya: mínim 8 caràcters i les dues iguals
+  if (esta_buit($password)) {
+    $errors[] = missatge_error('camp_buit', 'Contrasenya');
+  } elseif (mb_strlen($password) < 8) {
+    $errors[] = missatge_error('contrasenya_curta');
+  } elseif ($password !== $password_confirm) {
+    $errors[] = missatge_error('contrasenyes_diferents');
+  }
+
+  // 5. Data de naixement: obligatòria, data real i no del futur
+  if (esta_buit($data_naixement)) {
+    $errors[] = missatge_error('camp_buit', 'Data de naixement');
+  } elseif (!es_data_valida($data_naixement)) {
+    $errors[] = missatge_error('data_no_valida', 'Data de naixement');
+  } elseif ($data_naixement > date('Y-m-d')) {
+    $errors[] = missatge_error('data_futura');
+  }
+
+  // 6. Club (opcional): si s'escriu, ha d'existir
+  $id_club = null;
+  if (!esta_buit($nom_club)) {
+    $id_club = Get_ClubIdByName($nom_club);
+    if ($id_club === null) {
+      $errors[] = missatge_error('club_no_existeix', '', $nom_club);
     }
   }
 
-  if ($_POST['password'] !== $_POST['password_confirm']) {
-    return 0;
+  // 7. Termes i condicions
+  if (!isset($_POST['terms'])) {
+    $errors[] = missatge_error('termes_no_acceptats');
   }
 
-  $password = password_hash($_POST['password'], PASSWORD_DEFAULT);
-  $club = isset($_POST['grup']) ? $_POST['grup'] : "N/A";
+  if (count($errors) > 0) {
+    return $errors;
+  }
 
+  // Tot correcte: es desa l'usuari (la contrasenya, xifrada)
+  $password_xifrada = password_hash($password, PASSWORD_DEFAULT);
   $sql = "INSERT INTO usuari (nom, cognoms, username, email, password, data_naixement, id_club)
-            VALUES (?, ?, ?, ?, ?, ?, (SELECT id_club FROM club WHERE nom = ?))";
-
+          VALUES (?, ?, ?, ?, ?, ?, ?)";
   $stmt = mysqli_prepare($conn, $sql);
-  if (!$stmt) {
-    return 0;
-  }
-
-  mysqli_stmt_bind_param(
-    $stmt,
-    "sssssss",
-    $_POST['nom'],
-    $_POST['cognoms'],
-    $_POST['username'],
-    $_POST['email'],
-    $password,
-    $_POST['data_naixement'],
-    $club
-  );
-
+  mysqli_stmt_bind_param($stmt, "ssssssi", $nom, $cognoms, $username, $email, $password_xifrada, $data_naixement, $id_club);
   $ok = mysqli_stmt_execute($stmt);
   mysqli_stmt_close($stmt);
 
-  return $ok ? 1 : 0;
+  if (!$ok) {
+    return [missatge_error('no_desat')];
+  }
+  return [];
+}
+
+// Usuari amb aquest correu (id i contrasenya xifrada), o null si no existeix
+function Get_UserByEmail($email)
+{
+  global $conn;
+  $stmt = mysqli_prepare($conn, "SELECT id_usuari, password FROM usuari WHERE email = ?");
+  mysqli_stmt_bind_param($stmt, "s", $email);
+  mysqli_stmt_execute($stmt);
+  $result = mysqli_stmt_get_result($stmt);
+  $usuari = mysqli_fetch_assoc($result);
+  mysqli_stmt_close($stmt);
+  return $usuari ?: null;
+}
+
+// Hi ha algun usuari amb aquest nom d'usuari?
+function Exists_Username($username)
+{
+  global $conn;
+  $stmt = mysqli_prepare($conn, "SELECT 1 FROM usuari WHERE username = ?");
+  mysqli_stmt_bind_param($stmt, "s", $username);
+  mysqli_stmt_execute($stmt);
+  $result = mysqli_stmt_get_result($stmt);
+  $existeix = mysqli_num_rows($result) > 0;
+  mysqli_stmt_close($stmt);
+  return $existeix;
+}
+
+// Hi ha algun usuari amb aquest correu?
+function Exists_Email($email)
+{
+  global $conn;
+  $stmt = mysqli_prepare($conn, "SELECT 1 FROM usuari WHERE email = ?");
+  mysqli_stmt_bind_param($stmt, "s", $email);
+  mysqli_stmt_execute($stmt);
+  $result = mysqli_stmt_get_result($stmt);
+  $existeix = mysqli_num_rows($result) > 0;
+  mysqli_stmt_close($stmt);
+  return $existeix;
+}
+
+// Id del club amb aquest nom, o null si no existeix
+function Get_ClubIdByName($nom)
+{
+  global $conn;
+  $stmt = mysqli_prepare($conn, "SELECT id_club FROM club WHERE nom = ?");
+  mysqli_stmt_bind_param($stmt, "s", $nom);
+  mysqli_stmt_execute($stmt);
+  $result = mysqli_stmt_get_result($stmt);
+  $club = mysqli_fetch_assoc($result);
+  mysqli_stmt_close($stmt);
+  if (!$club) {
+    return null;
+  }
+  return (int) $club['id_club'];
 }
 function get_UserInfo($user)
 {

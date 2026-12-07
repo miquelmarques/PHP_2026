@@ -165,18 +165,70 @@ function Get_TipusCompeticio() {
 }
 
 // Valida les dades del formulari de competició; retorna un array de dades o un missatge d'error
+// Retorna [nom, data, ubicació, distància, tipus] si tot és correcte,
+// o el text del primer error que troba (els missatges són a error.php).
 function validar_competicio($tipus_valids) {
     $nom = trim($_POST['nom'] ?? '');
     $data = trim($_POST['data'] ?? '');
     $ubicacio = trim($_POST['ubicacio'] ?? '');
-    $distancia = ($_POST['distancia_km'] ?? '') === '' ? null : (float) $_POST['distancia_km'];
+    $distancia = trim($_POST['distancia_km'] ?? '');
     $tipus = $_POST['tipus'] ?? '';
-    $dt = DateTime::createFromFormat('Y-m-d\TH:i', $data);
-    if ($nom === '' || mb_strlen($nom) > 150) return "El nom és obligatori (màxim 150 caràcters).";
-    if (!$dt) return "La data no és vàlida.";
-    if (!isset($tipus_valids[$tipus])) return "El tipus de prova no és vàlid.";
-    if ($distancia !== null && $distancia < 0) return "La distància no pot ser negativa.";
-    return [$nom, $dt->format('Y-m-d H:i:s'), $ubicacio === '' ? null : $ubicacio, $distancia, $tipus];
+
+    // Nom: obligatori i com a màxim 150 caràcters
+    if (esta_buit($nom)) return missatge_error('camp_buit', 'Nom de la prova');
+    if (es_massa_llarg($nom, 150)) return missatge_error('massa_llarg', 'Nom de la prova', 150);
+
+    // Data i hora: obligatòria i amb format de data real
+    if (esta_buit($data)) return missatge_error('camp_buit', 'Data i hora');
+    if (!es_data_valida($data, 'Y-m-d\TH:i')) return missatge_error('data_no_valida', 'Data i hora');
+
+    // Ubicació: opcional, com a màxim 150 caràcters
+    if (es_massa_llarg($ubicacio, 150)) return missatge_error('massa_llarg', 'Ubicació', 150);
+
+    // Distància: opcional, però si s'escriu ha de ser un número positiu
+    if (!esta_buit($distancia)) {
+        if (!es_numero($distancia)) return missatge_error('numero_no_valid', 'Distància (km)');
+        $distancia = (float) str_replace(',', '.', $distancia);
+        if ($distancia < 0) return missatge_error('numero_negatiu', 'Distància (km)');
+    } else {
+        $distancia = null;
+    }
+
+    // Tipus: ha de ser un dels de la llista
+    if (!isset($tipus_valids[$tipus])) return missatge_error('opcio_no_valida', 'Tipus');
+
+    // Tot correcte: la data es passa al format de MySQL
+    $data_sql = str_replace('T', ' ', $data) . ':00';
+    if ($ubicacio === '') {
+        $ubicacio = null;
+    }
+    return [$nom, $data_sql, $ubicacio, $distancia, $tipus];
+}
+
+// Hi ha una altra competició amb el mateix nom el mateix dia i hora?
+// $id_exclosa: en modificar, la mateixa competició no compta com a repetida.
+function Exists_Competition($nom, $data_sql, $id_exclosa = 0) {
+  global $conn;
+  $sql = "SELECT 1 FROM competicio WHERE nom = ? AND data = ? AND id_competicio <> ?";
+  $stmt = mysqli_prepare($conn, $sql);
+  mysqli_stmt_bind_param($stmt, "ssi", $nom, $data_sql, $id_exclosa);
+  mysqli_stmt_execute($stmt);
+  $result = mysqli_stmt_get_result($stmt);
+  $existeix = mysqli_num_rows($result) > 0;
+  mysqli_stmt_close($stmt);
+  return $existeix;
+}
+
+// Quantes inscripcions té la competició? (no es pot eliminar si en té)
+function Count_CompetitionInscriptions($id_competicio) {
+  global $conn;
+  $stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS total FROM inscripcio WHERE id_competicio = ?");
+  mysqli_stmt_bind_param($stmt, "i", $id_competicio);
+  mysqli_stmt_execute($stmt);
+  $result = mysqli_stmt_get_result($stmt);
+  $fila = mysqli_fetch_assoc($result);
+  mysqli_stmt_close($stmt);
+  return (int) $fila['total'];
 }
 
 # ---------- Disciplines de cada competició ----------
@@ -212,13 +264,13 @@ function validar_disciplines_competicio($tipus) {
     $ids = [];
     foreach ((array) ($_POST['disciplines'] ?? []) as $id) {
         $id = (int) $id;
-        if (!isset($categoria_de[$id])) return "Alguna de les disciplines triades no existeix.";
+        if (!isset($categoria_de[$id])) return missatge_error('disciplina_no_existeix');
         if (!in_array($categoria_de[$id], $permeses, true)) {
-            return "La disciplina " . $nom_de[$id] . " no es pot disputar en una prova de tipus " . $tipus . ".";
+            return missatge_error('disciplina_no_permesa', '', $nom_de[$id]);
         }
         $ids[$id] = $id;
     }
-    if (!$ids) return "Has de triar almenys una disciplina.";
+    if (!$ids) return missatge_error('disciplina_buida');
     return $ids;
 }
 

@@ -42,12 +42,14 @@ function missatge_ok()
 // Afegeix al club l'usuari escrit al formulari (només si encara no és de cap club)
 function afegir_membre($pagina, $id_club)
 {
-    $nou = Get_UserByUsername(trim($_POST['username'] ?? ''));
+    $username = trim($_POST['username'] ?? '');
+    if (esta_buit($username)) return missatge_error('camp_buit', "Nom d'usuari");
 
-    if (!$nou) return "No existeix cap usuari amb aquest nom d'usuari.";
-    if ((int) $nou['id_club'] === $id_club) return "@" . $nou['username'] . " ja és membre del club.";
-    if ($nou['id_club'] !== null) return "@" . $nou['username'] . " ja és membre d'un altre club.";
-    if (!Add_UserToClub((int) $nou['id_usuari'], $id_club)) return "No s'ha pogut afegir el membre.";
+    $nou = Get_UserByUsername($username);
+    if (!$nou) return missatge_error('membre_no_existeix', '', $username);
+    if ((int) $nou['id_club'] === $id_club) return missatge_error('ja_es_membre', '', $nou['username']);
+    if ($nou['id_club'] !== null) return missatge_error('membre_altre_club', '', $nou['username']);
+    if (!Add_UserToClub((int) $nou['id_usuari'], $id_club)) return missatge_error('no_desat');
 
     tornar_al_panell($pagina, 'membre_afegit', 'membres');
 }
@@ -57,9 +59,9 @@ function treure_membre($pagina, $id_club, $id_admin)
 {
     $id_membre = (int) ($_POST['id_usuari'] ?? 0);
 
-    if ($id_membre === $id_admin) return "No et pots treure a tu mateix del club.";
-    if (!Is_ClubMember($id_membre, $id_club)) return "Aquest usuari no és membre del club.";
-    if (!Remove_UserFromClub($id_membre, $id_club)) return "No s'ha pogut treure el membre.";
+    if ($id_membre === $id_admin) return missatge_error('treure_admin');
+    if (!Is_ClubMember($id_membre, $id_club)) return missatge_error('no_es_membre');
+    if (!Remove_UserFromClub($id_membre, $id_club)) return missatge_error('no_desat');
 
     tornar_al_panell($pagina, 'membre_tret', 'membres');
 }
@@ -71,7 +73,6 @@ function treure_membre($pagina, $id_club, $id_admin)
 // un club, només les seves; l'administrador general ($id_club null), qualsevol.
 function pot_gestionar_competicio($id, $id_club)
 {
-    if ($id <= 0) return false;
     if ($id_club === null) return true;
     return Is_ClubCompetition($id, $id_club);
 }
@@ -83,13 +84,18 @@ function afegir_competicio($pagina, $tipus_valids, $id_club = null)
     $dades = validar_competicio($tipus_valids);   // [nom, data, ubicació, distància, tipus] o un error
     if (is_string($dades)) return $dades;
 
+    // No hi pot haver dues competicions amb el mateix nom el mateix dia i hora
+    $nom = $dades[0];
+    $data = $dades[1];
+    if (Exists_Competition($nom, $data)) return missatge_error('competicio_repetida');
+
     $tipus = $dades[4];
     $disciplines = validar_disciplines_competicio($tipus);   // ids de disciplina o un error
     if (is_string($disciplines)) return $disciplines;
 
     $dades[] = $id_club;                           // últim paràmetre de New_Competition: el club organitzador
     $id_nova = New_Competition(...$dades);
-    if (!$id_nova || !Set_CompetitionDisciplines($id_nova, $disciplines)) return "No s'ha pogut afegir la competició.";
+    if (!$id_nova || !Set_CompetitionDisciplines($id_nova, $disciplines)) return missatge_error('no_desat');
 
     tornar_al_panell($pagina, 'afegida', 'competicions');
 }
@@ -98,27 +104,37 @@ function afegir_competicio($pagina, $tipus_valids, $id_club = null)
 function modificar_competicio($pagina, $tipus_valids, $id_club = null)
 {
     $id = (int) ($_POST['id_competicio'] ?? 0);
-    if (!pot_gestionar_competicio($id, $id_club)) return "Només pots modificar les competicions del teu club.";
+    if (!Get_Competition($id)) return missatge_error('competicio_no_existeix');
+    if (!pot_gestionar_competicio($id, $id_club)) return missatge_error('competicio_no_teva');
 
     $dades = validar_competicio($tipus_valids);   // [nom, data, ubicació, distància, tipus] o un error
     if (is_string($dades)) return $dades;
+
+    // Una altra competició (no aquesta) amb el mateix nom el mateix dia i hora?
+    $nom = $dades[0];
+    $data = $dades[1];
+    if (Exists_Competition($nom, $data, $id)) return missatge_error('competicio_repetida');
 
     $tipus = $dades[4];
     $disciplines = validar_disciplines_competicio($tipus);   // ids de disciplina o un error
     if (is_string($disciplines)) return $disciplines;
 
-    if (!Update_Competition($id, ...$dades) || !Set_CompetitionDisciplines($id, $disciplines)) return "No s'ha pogut modificar la competició.";
+    if (!Update_Competition($id, ...$dades) || !Set_CompetitionDisciplines($id, $disciplines)) return missatge_error('no_desat');
 
     tornar_al_panell($pagina, 'modificada', 'competicions');
 }
 
-// Elimina una competició (també s'eliminen les seves inscripcions i activitats)
+// Elimina una competició. No es pot eliminar si té inscripcions (elements relacionats).
 function eliminar_competicio($pagina, $id_club = null)
 {
     $id = (int) ($_POST['id_competicio'] ?? 0);
+    if (!Get_Competition($id)) return missatge_error('competicio_no_existeix');
+    if (!pot_gestionar_competicio($id, $id_club)) return missatge_error('competicio_no_teva');
 
-    if (!pot_gestionar_competicio($id, $id_club)) return "Només pots eliminar les competicions del teu club.";
-    if (!Delete_Competition($id)) return "No s'ha pogut eliminar la competició.";
+    $inscripcions = Count_CompetitionInscriptions($id);
+    if ($inscripcions > 0) return missatge_error('competicio_amb_inscrits', '', $inscripcions);
+
+    if (!Delete_Competition($id)) return missatge_error('no_desat');
 
     tornar_al_panell($pagina, 'eliminada', 'competicions');
 }

@@ -137,9 +137,7 @@ $tipus_nova = ($_POST['accio'] ?? '') === 'afegir_competicio' ? ($_POST['tipus']
             <?php if ($missatge): ?>
             <div class="notice success" role="status"><p><?= h($missatge) ?></p></div>
             <?php endif; ?>
-            <?php if ($error): ?>
-            <div class="notice error" role="alert"><p><?= h($error) ?></p></div>
-            <?php endif; ?>
+            <?php mostrar_errors($error); ?>
 
             <!-- ===== MEMBRES DEL CLUB ===== -->
             <article class="post" id="membres">
@@ -254,7 +252,7 @@ $tipus_nova = ($_POST['accio'] ?? '') === 'afegir_competicio' ? ($_POST['tipus']
                                     <div class="row-actions">
                                         <a href="admin_club.php?editar=<?= $id ?>#editar-competicio" class="button small<?= $actiu ? ' primary' : '' ?>"><?= $actiu ? 'Editant' : 'Editar' ?></a>
                                         <form method="post" action="admin_club.php#competicions"
-                                            onsubmit="return confirm('Segur que vols eliminar aquesta competició? També s\'eliminaran les inscripcions i les activitats vinculades.')">
+                                            onsubmit="return confirm('Segur que vols eliminar aquesta competició?')">
                                             <input type="hidden" name="accio" value="eliminar_competicio">
                                             <input type="hidden" name="id_competicio" value="<?= $id ?>">
                                             <button type="submit" class="button small danger">Eliminar</button>
@@ -401,7 +399,7 @@ $tipus_nova = ($_POST['accio'] ?? '') === 'afegir_competicio' ? ($_POST['tipus']
 
             <section class="blurb">
                 <h2>Abans d'eliminar</h2>
-                <p>Eliminar una competició també esborra les seves inscripcions i les activitats vinculades. Aquesta acció no es pot desfer.</p>
+                <p>Només es pot eliminar una competició si no té cap inscripció. Aquesta acció no es pot desfer.</p>
                 <div class="actions stacked">
                     <a href="calendari.php" class="button fit">Veure el calendari</a>
                 </div>

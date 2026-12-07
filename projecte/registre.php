@@ -1,16 +1,31 @@
 <?php
-    include ("config/config.php");
-    function registre_usuari()
-    {
-    session_start();
-    if (isset($_SESSION["user"])) {
-        header("Location: profile.php");
-    } else {
-        return register_athnet();
-    }
-    }
-    $result = registre_usuari();
+session_start();
+include_once("config/config.php");
 
+// Si ja ha iniciat sessió, no cal registrar-se
+if (isset($_SESSION["user"])) {
+    header("Location: profile.php");
+    exit;
+}
+
+// Si s'envia el formulari, register_athnet() comprova les dades i crea el compte.
+// Retorna una llista buida si tot ha anat bé, o la llista d'errors.
+$errors = [];
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $errors = register_athnet();
+    if (count($errors) === 0) {
+        header("Location: login.php?registrat=1");
+        exit;
+    }
+}
+
+// Valors escrits (es mantenen si hi ha hagut errors; les contrasenyes no)
+$v_nom = $_POST['nom'] ?? '';
+$v_cognoms = $_POST['cognoms'] ?? '';
+$v_username = $_POST['username'] ?? '';
+$v_email = $_POST['email'] ?? '';
+$v_data = $_POST['data_naixement'] ?? '';
+$v_club = $_POST['club'] ?? '';
 ?>
 <!DOCTYPE html>
 <html lang="ca">
@@ -39,27 +54,29 @@
                     </div>
                 </header>
 
+                <?php mostrar_errors($errors); ?>
+
                 <form method="POST" action="registre.php">
                     <div class="fields">
                         <div class="field">
                             <label for="nom">Nom</label>
-                            <input type="text" id="nom" name="nom" placeholder="El teu nom" required>
+                            <input type="text" id="nom" name="nom" placeholder="El teu nom" maxlength="50" value="<?php echo htmlspecialchars($v_nom); ?>" required>
                         </div>
                         <div class="field">
                             <label for="cognoms">Cognoms</label>
-                            <input type="text" id="cognoms" name="cognoms" placeholder="Els teus cognoms" required>
+                            <input type="text" id="cognoms" name="cognoms" placeholder="Els teus cognoms" maxlength="100" value="<?php echo htmlspecialchars($v_cognoms); ?>" required>
                         </div>
                         <div class="field full">
                             <label for="username">Nom d'usuari</label>
-                            <input type="text" id="username" name="username" placeholder="@el-teu-usuari" required>
+                            <input type="text" id="username" name="username" placeholder="el-teu-usuari" maxlength="50" value="<?php echo htmlspecialchars($v_username); ?>" required>
                         </div>
                         <div class="field full">
                             <label for="email">Correu electrònic</label>
-                            <input type="email" id="email" name="email" placeholder="el-teu@correu.com" required>
+                            <input type="email" id="email" name="email" placeholder="el-teu@correu.com" maxlength="150" value="<?php echo htmlspecialchars($v_email); ?>" required>
                         </div>
                         <div class="field">
                             <label for="password">Contrasenya</label>
-                            <input type="password" id="password" name="password" placeholder="Mínim 8 caràcters" required>
+                            <input type="password" id="password" name="password" placeholder="Mínim 8 caràcters" minlength="8" required>
                         </div>
                         <div class="field">
                             <label for="password_confirm">Repetir contrasenya</label>
@@ -67,11 +84,11 @@
                         </div>
                         <div class="field">
                             <label for="data_naixement">Data de naixement</label>
-                            <input type="date" id="data_naixement" name="data_naixement" required>
+                            <input type="date" id="data_naixement" name="data_naixement" max="<?php echo date('Y-m-d'); ?>" value="<?php echo htmlspecialchars($v_data); ?>" required>
                         </div>
                         <div class="field">
                             <label for="club">Club (opcional)</label>
-                            <input type="text" id="club" name="club" placeholder="El teu club d'atletisme">
+                            <input type="text" id="club" name="club" placeholder="El teu club d'atletisme" value="<?php echo htmlspecialchars($v_club); ?>">
                         </div>
                         <div class="field full">
                             <label class="check" for="terms">

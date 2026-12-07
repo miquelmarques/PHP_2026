@@ -44,21 +44,65 @@ function Get_Discipline($id_disciplina) {
 function Validate_ActivityResult($id_disciplina, $durada, $marca) {
   # Segons la disciplina, el resultat ha de ser un temps (segons) o una marca (metres).
   # Retorna [error, durada, marca] amb el valor que no correspon a NULL.
+  # Els missatges d'error són a error.php.
+  if ($id_disciplina <= 0) {
+    return [missatge_error('camp_buit', 'Disciplina'), null, null];
+  }
   $disciplina = Get_Discipline($id_disciplina);
   if (!$disciplina) {
-    return ["Has de triar una disciplina vàlida.", null, null];
+    return [missatge_error('opcio_no_valida', 'Disciplina'), null, null];
   }
+
+  // Disciplina de temps: hores, minuts i segons
   if ($disciplina['tipus_resultat'] === 'temps') {
+    $error = error_camps_temps();
+    if ($error) {
+      return [$error, null, null];
+    }
     if ($durada <= 0) {
-      return ["El temps ha de ser més gran que 0.", null, null];
+      return [missatge_error('temps_zero'), null, null];
     }
     return [null, round((float) $durada, 2), null];
   }
-  $marca = str_replace(',', '.', trim((string) $marca));
-  if (!is_numeric($marca) || (float) $marca <= 0 || (float) $marca >= 1000) {
-    return ["La marca ha de ser un número de metres més gran que 0.", null, null];
+
+  // Disciplina de marca: metres
+  $marca = trim((string) $marca);
+  if (esta_buit($marca)) {
+    return [missatge_error('camp_buit', 'Marca (m)'), null, null];
   }
-  return [null, null, round((float) $marca, 2)];
+  if (!es_numero($marca)) {
+    return [missatge_error('numero_no_valid', 'Marca (m)'), null, null];
+  }
+  $marca = (float) str_replace(',', '.', $marca);
+  if ($marca <= 0 || $marca >= 1000) {
+    return [missatge_error('marca_no_valida'), null, null];
+  }
+  return [null, null, round($marca, 2)];
+}
+
+// Comprova els camps del temps (hores, minuts i segons) tal com s'han escrit al formulari.
+// Retorna el text de l'error o null si són correctes.
+function error_camps_temps() {
+  $hores = trim($_POST['hores'] ?? '');
+  $minuts = trim($_POST['minuts'] ?? '');
+  $segons = trim($_POST['segons'] ?? '');
+
+  if (esta_buit($hores) && esta_buit($minuts) && esta_buit($segons)) {
+    return missatge_error('camp_buit', 'Temps');
+  }
+
+  // Cada camp, si s'ha escrit, ha de ser un número
+  if (!esta_buit($hores) && !es_numero($hores)) return missatge_error('numero_no_valid', 'Hores');
+  if (!esta_buit($minuts) && !es_numero($minuts)) return missatge_error('numero_no_valid', 'Minuts');
+  if (!esta_buit($segons) && !es_numero($segons)) return missatge_error('numero_no_valid', 'Segons');
+
+  // I ha d'estar dins dels valors possibles
+  if ((float) $hores < 0) return missatge_error('numero_negatiu', 'Hores');
+  if ((float) $minuts < 0 || (float) $minuts > 59) return missatge_error('numero_fora_de_rang', 'Minuts', '0 i 59');
+  $segons = (float) str_replace(',', '.', $segons);
+  if ($segons < 0 || $segons >= 60) return missatge_error('numero_fora_de_rang', 'Segons', '0 i 59,99');
+
+  return null;
 }
 
 function Read_ActivityResultFromPost() {
@@ -200,8 +244,11 @@ function get_NewestActivites()
     # La data de l'activitat és la de la competició (es llegeix de competicio.data).
     # La disciplina fixa la distància i diu si es guarda un temps o una marca.
     global $conn;
+    if ($id_competicio <= 0) {
+      return missatge_error('camp_buit', 'Competició');
+    }
     if (!Is_CompetitionAvailableForActivity($user, $id_competicio)) {
-      return "Has de triar una competició disputada, on estiguis inscrit/a i que encara no tingui activitat.";
+      return missatge_error('competicio_no_disponible');
     }
     [$error, $durada, $marca] = Validate_ActivityResult($id_disciplina, $durada, $marca);
     if ($error) {
@@ -213,8 +260,11 @@ function get_NewestActivites()
            VALUES (?, ?, ?, ?, ?)"
     );
     mysqli_stmt_bind_param($stmt, "iiidd", $user, $id_competicio, $id_disciplina, $durada, $marca);
-    mysqli_stmt_execute($stmt);
+    $ok = mysqli_stmt_execute($stmt);
     mysqli_stmt_close($stmt);
+    if (!$ok) {
+      return missatge_error('no_desat');
+    }
     return null;
   }
 function Get_ActivitiesFromAllUsers($user){
@@ -284,6 +334,19 @@ function Update_Activity($id_activitat, $id_usuari, $id_competicio, $id_discipli
   $ok = mysqli_stmt_execute($stmt);
   mysqli_stmt_close($stmt);
   return $ok;
+}
+
+// L'usuari té alguna activitat registrada en aquesta competició?
+// (si en té, no pot cancel·lar la inscripció)
+function Has_ActivityInCompetition($id_usuari, $id_competicio) {
+  global $conn;
+  $stmt = mysqli_prepare($conn, "SELECT 1 FROM activitat WHERE id_usuari = ? AND id_competicio = ?");
+  mysqli_stmt_bind_param($stmt, "ii", $id_usuari, $id_competicio);
+  mysqli_stmt_execute($stmt);
+  $result = mysqli_stmt_get_result($stmt);
+  $te_activitat = mysqli_num_rows($result) > 0;
+  mysqli_stmt_close($stmt);
+  return $te_activitat;
 }
 
 function Delete_Activity($id_activitat, $id_usuari) {

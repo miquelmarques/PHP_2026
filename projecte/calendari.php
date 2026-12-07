@@ -1,6 +1,6 @@
 <?php
 session_start();
-include("config/config.php");
+include_once("config/config.php");
 $calendari = Get_Calendar();
 $any = isset($_GET['any']) ? (int) $_GET['any'] : (int) date('Y');
 if ($any < 2000 || $any > 2100)

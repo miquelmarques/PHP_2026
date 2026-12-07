@@ -1,9 +1,16 @@
 <?php
+// Gestió d'errors: s'ha de carregar primer, perquè si la connexió falla es mostri la pàgina d'error
+require_once __DIR__ . "/../error.php";
+
 $url = "localhost";
 $userbd = "root";
 $passwodb = "";
 $nombredb = "athnet";
-$conn = mysqli_connect($url, $userbd, $passwodb, $nombredb) or die("Problemas con la connexion BD");
+$conn = mysqli_connect($url, $userbd, $passwodb, $nombredb);
+if (!$conn) {
+    header("Location: error.php?codi=bd");
+    exit;
+}
 global $conn;
 
 require_once __DIR__ . "/usuari/usuari.php";

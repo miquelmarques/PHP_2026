@@ -19,6 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $accio = $_POST['accio'] ?? '';
     if ($accio === 'afegir_competicio')    $error = afegir_competicio($pagina, $tipus_valids);
     if ($accio === 'modificar_competicio') $error = modificar_competicio($pagina, $tipus_valids);
+    if ($accio === 'eliminar_competicio')  $error = eliminar_competicio($pagina);
 }
 
 // Missatge d'èxit després d'una acció (?ok=... a l'adreça)
@@ -96,9 +97,7 @@ if ($editar) {
             <?php if ($missatge): ?>
             <div class="notice success" role="status"><p><?= h($missatge) ?></p></div>
             <?php endif; ?>
-            <?php if ($error): ?>
-            <div class="notice error" role="alert"><p><?= h($error) ?></p></div>
-            <?php endif; ?>
+            <?php mostrar_errors($error); ?>
 
             <!-- ===== USUARIS: canvi de rol ===== -->
             <article class="post" id="usuaris">
@@ -279,7 +278,8 @@ if ($editar) {
                                 <td class="num">
                                     <div class="row-actions">
                                         <a href="admin.php?editar=<?= $id ?>#editar-competicio" class="button small<?= $actiu ? ' primary' : '' ?>"><?= $actiu ? 'Editant' : 'Editar' ?></a>
-                                        <form method="post" action="admin.php#competicions">
+                                        <form method="post" action="admin.php#competicions"
+                                            onsubmit="return confirm('Segur que vols eliminar aquesta competició?')">
                                             <input type="hidden" name="accio" value="eliminar_competicio">
                                             <input type="hidden" name="id_competicio" value="<?= $id ?>">
                                             <button type="submit" class="button small danger">Eliminar</button>
@@ -429,7 +429,7 @@ if ($editar) {
 
             <section class="blurb">
                 <h2>Abans d'eliminar</h2>
-                <p>Eliminar una competició també esborra totes les seves inscripcions. Aquesta acció no es pot desfer.</p>
+                <p>Només es pot eliminar una competició si no té cap inscripció. Aquesta acció no es pot desfer.</p>
                 <div class="actions stacked">
                     <a href="calendari.php" class="button fit">Veure el calendari</a>
                 </div>

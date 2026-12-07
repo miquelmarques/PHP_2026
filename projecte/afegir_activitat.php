@@ -83,9 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </div>
                 </header>
 
-                <?php if ($error): ?>
-                    <p class="hint" style="color:#c0392b"><?php echo $error ?></p>
-                <?php endif ?>
+                <?php mostrar_errors($error); ?>
 
                 <?php if (empty($competicions)): ?>
                     <p>No tens cap competició disputada pendent d'activitat. Només pots afegir una activitat per competició, un cop s'ha disputat i si hi estaves inscrit/a.</p>

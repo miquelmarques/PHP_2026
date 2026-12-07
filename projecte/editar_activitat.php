@@ -40,14 +40,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accio'] ?? '') === 'elimin
         header("Location: profile.php");
         exit;
     }
-    $error = "No s'ha pogut eliminar l'activitat. Torna-ho a provar.";
+    $error = missatge_error('no_desat');
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id_competicio = (int) ($_POST['id_competicio'] ?? 0);
     $id_disciplina = (int) ($_POST['id_disciplina'] ?? 0);
     [$durada, $marca] = Read_ActivityResultFromPost();
 
-    if (!Is_CompetitionAvailableForActivity($id_usuari, $id_competicio, $id_activitat)) {
-        $error = "Has de triar una competició disputada, on estiguis inscrit/a i que encara no tingui activitat.";
+    if ($id_competicio <= 0) {
+        $error = missatge_error('camp_buit', 'Competició');
+    } elseif (!Is_CompetitionAvailableForActivity($id_usuari, $id_competicio, $id_activitat)) {
+        $error = missatge_error('competicio_no_disponible');
     } else {
         // Temps o marca segons la disciplina; la data és la de la competició
         [$error, $durada, $marca] = Validate_ActivityResult($id_disciplina, $durada, $marca);
@@ -56,7 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accio'] ?? '') === 'elimin
                 header("Location: profile.php");
                 exit;
             }
-            $error = "No s'ha pogut desar l'activitat. Torna-ho a provar.";
+            $error = missatge_error('no_desat');
         }
     }
 
@@ -117,9 +119,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accio'] ?? '') === 'elimin
                     </div>
                 </header>
 
-                <?php if ($error): ?>
-                    <p class="hint" style="color:#c0392b"><?php echo $error ?></p>
-                <?php endif ?>
+                <?php mostrar_errors($error); ?>
 
                 <form method="post" action="editar_activitat.php?id=<?php echo $id_activitat ?>">
                     <div class="field">
