@@ -1,16 +1,40 @@
 <?php
 # Funcions de competicions i inscripcions
 
-function get_CompetitionInfo()
+// Properes competicions (de les que encara no s'han disputat, la més propera primer).
+// $limit: quantes se'n volen.
+function Get_UpcomingCompetitions($limit)
 {
   global $conn;
-  $sql = "SELECT * FROM competicio LIMIT 2";
+  $sql = "SELECT * FROM competicio
+          WHERE data >= NOW()
+          ORDER BY data
+          LIMIT ?";
   $stmt = mysqli_prepare($conn, $sql);
+  mysqli_stmt_bind_param($stmt, "i", $limit);
   mysqli_stmt_execute($stmt);
   $result = mysqli_stmt_get_result($stmt);
-  $var = mysqli_fetch_all($result, MYSQLI_ASSOC);
+  $competicions = mysqli_fetch_all($result, MYSQLI_ASSOC);
   mysqli_stmt_close($stmt);
-  return $var;
+  return $competicions;
+}
+
+// Properes competicions on l'usuari està inscrit (la més propera primer)
+function Get_UpcomingCompetitionsFromUser($id_usuari, $limit)
+{
+  global $conn;
+  $sql = "SELECT c.* FROM competicio c
+          JOIN inscripcio i ON i.id_competicio = c.id_competicio
+          WHERE i.id_usuari = ? AND c.data >= NOW()
+          ORDER BY c.data
+          LIMIT ?";
+  $stmt = mysqli_prepare($conn, $sql);
+  mysqli_stmt_bind_param($stmt, "ii", $id_usuari, $limit);
+  mysqli_stmt_execute($stmt);
+  $result = mysqli_stmt_get_result($stmt);
+  $competicions = mysqli_fetch_all($result, MYSQLI_ASSOC);
+  mysqli_stmt_close($stmt);
+  return $competicions;
 }
 
 function Get_Calendar(){

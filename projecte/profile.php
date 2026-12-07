@@ -20,8 +20,8 @@ $email = $user['email'];
 $rol = $user['rol'];
 $data_reg = date('d/m/Y', strtotime($user['data_registre']));
 
-# Funció get_CompetitionInfo
-$comp = get_CompetitionInfo();
+# Les 2 properes proves on l'usuari està inscrit
+$comp = Get_UpcomingCompetitionsFromUser($_SESSION['user'], 2);
 
 $km = get_SumaryActivitiesKm();
 $totalActivitats=get_SumaryActivities();
@@ -188,17 +188,23 @@ if ($pb) {
                 <div class="mini-posts">
 
                     <?php
+                    // Abreviatura de cada mes en català (1 = gener)
+                    $mesos = ['', 'Gen', 'Feb', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Des'];
+
+                    if (count($comp) === 0) {
+                        echo "<p>No estàs inscrit/a a cap prova propera. <a href='calendari.php'>Mira el calendari</a></p>";
+                    }
                     foreach ($comp as $c) {
                         $dia = date("d", strtotime($c['data']));
-                        $mes = substr(date("F", strtotime($c['data'])), 0, 3);
+                        $mes = $mesos[(int) date("n", strtotime($c['data']))];
                         echo "<div class='event-item'>
                             <div class='event-date-mini'>
                                 <span class='day'>$dia</span>
                                 <span class='month'>$mes</span>
                             </div>
                             <div>
-                                <div class='event-name'>" . $c['nom'] . "</div>
-                                <div class='event-loc'>" . $c['ubicacio'] . " · " . $c['tipus'] . "</div>
+                                <div class='event-name'>" . htmlspecialchars($c['nom']) . "</div>
+                                <div class='event-loc'>" . htmlspecialchars($c['ubicacio'] ?? '') . " · " . $c['tipus'] . "</div>
                             </div>
                         </div>";
                     }

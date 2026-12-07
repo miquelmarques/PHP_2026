@@ -1,7 +1,8 @@
 <?php
 session_start();
 include_once("config/config.php");
-$comp = get_CompetitionInfo();
+// Les 2 properes competicions del calendari
+$comp = Get_UpcomingCompetitions(2);
 $activitats = Get_ActivitiesRecentActivities();
 if(isset($_SESSION['user'])){
     $user = get_UserInfo($_SESSION['user']);
@@ -150,17 +151,23 @@ if(isset($_SESSION['user'])){
                 <h2>Properes proves</h2>
                 <div class="mini-posts">
                     <?php
+                    // Abreviatura de cada mes en català (1 = gener)
+                    $mesos = ['', 'Gen', 'Feb', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Des'];
+
+                    if (count($comp) === 0) {
+                        echo "<p>No hi ha cap prova programada.</p>";
+                    }
                     foreach ($comp as $c) {
                         $dia = date("d", strtotime($c['data']));
-                        $mes = substr(date("F", strtotime($c['data'])), 0, 3);
+                        $mes = $mesos[(int) date("n", strtotime($c['data']))];
                         echo "<div class='event-item'>
                             <div class='event-date-mini'>
                                 <span class='day'>$dia</span>
                                 <span class='month'>$mes</span>
                             </div>
                             <div>
-                                <div class='event-name'>" . $c['nom'] . "</div>
-                                <div class='event-loc'>" . $c['ubicacio'] . " · " . $c['tipus'] . "</div>
+                                <div class='event-name'>" . htmlspecialchars($c['nom']) . "</div>
+                                <div class='event-loc'>" . htmlspecialchars($c['ubicacio'] ?? '') . " · " . $c['tipus'] . "</div>
                             </div>
                         </div>";
                     }

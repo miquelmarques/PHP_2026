@@ -64,11 +64,6 @@ $compte_creat = isset($_GET['registrat']);
                             <label for="password">Contrasenya</label>
                             <input type="password" id="password" name="password" placeholder="La teva contrasenya" required>
                         </div>
-                        <div class="field full">
-                            <label class="check">
-                                <input type="checkbox" name="remember"> Recorda'm en aquest dispositiu
-                            </label>
-                        </div>
                     </div>
 
                     <button type="submit" class="button primary fit">Iniciar Sessió</button>
