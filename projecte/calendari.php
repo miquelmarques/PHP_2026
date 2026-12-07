@@ -6,7 +6,7 @@ $any = isset($_GET['any']) ? (int) $_GET['any'] : (int) date('Y');
 if ($any < 2000 || $any > 2100)
     $any = (int) date('Y');
 if (isset($_SESSION['user'])) {
-    $user = get_UserInfo();
+    $user = get_UserInfo($_SESSION['user']);
     $username = $user['username'];
     // Ids de les competicions on l'usuari ja està inscrit
     $inscripcions_ids = Get_InscripcioIdsFromUser($_SESSION['user']);

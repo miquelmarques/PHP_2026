@@ -74,7 +74,7 @@ function register_athnet()
 
   return $ok ? 1 : 0;
 }
-function get_UserInfo()
+function get_UserInfo($user)
 {
   global $conn;
   $sql = "SELECT u.*, c.nom AS nom_club
@@ -82,7 +82,7 @@ function get_UserInfo()
           LEFT JOIN club c ON u.id_club = c.id_club
           WHERE u.id_usuari = ?";
   $stmt = mysqli_prepare($conn, $sql);
-  mysqli_stmt_bind_param($stmt, "i", $_SESSION['user']);
+  mysqli_stmt_bind_param($stmt, "i", $user);
   mysqli_stmt_execute($stmt);
   $result = mysqli_stmt_get_result($stmt);
   $var = mysqli_fetch_array($result);

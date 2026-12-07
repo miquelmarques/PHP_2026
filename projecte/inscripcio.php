@@ -15,7 +15,7 @@ if (!$competicio) {
     exit;
 }
 
-$user = get_UserInfo();
+$user = get_UserInfo($_SESSION['user']);
 $username = $user['username'];
 $id_usuari = (int) $_SESSION['user'];
 $passada = strtotime($competicio['data']) < time();

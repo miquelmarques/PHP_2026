@@ -222,6 +222,16 @@ function validar_disciplines_competicio($tipus) {
     return $ids;
 }
 
+// Disciplines que han de sortir marcades en un formulari de competició.
+// Si aquest formulari s'acaba d'enviar i ha donat error, es mantenen les que l'usuari havia marcat;
+// si no, es mostren les de $per_defecte (les desades a la BD, o cap si és una competició nova).
+function disciplines_marcades($accio_formulari, $per_defecte) {
+    if (($_POST['accio'] ?? '') === $accio_formulari) {
+        return array_map('intval', (array) ($_POST['disciplines'] ?? []));
+    }
+    return $per_defecte;
+}
+
 function Get_CompetitionDisciplineIds($id_competicio) {
   global $conn;
   $stmt = mysqli_prepare($conn, "SELECT id_disciplina FROM competicio_disciplina WHERE id_competicio = ?");

@@ -4,7 +4,7 @@ include_once("config/config.php");
 $comp = get_CompetitionInfo();
 $activitats = Get_ActivitiesRecentActivities();
 if(isset($_SESSION['user'])){
-    $user = get_UserInfo();
+    $user = get_UserInfo($_SESSION['user']);
     $username = $user['username'];
 }
 

@@ -1,119 +1,85 @@
 <?php
+/*
+ * PANELL DE L'ADMINISTRADOR D'UN CLUB
+ *
+ * 1. Accés: només hi entra l'usuari que administra un club (club.id_admin).
+ * 2. Accions: cada formulari crida una funció de config/administracio/administracio.php.
+ * 3. Missatge d'èxit després d'una acció.
+ * 4. Dades que mostra la pàgina.
+ * Després ve l'HTML.
+ */
 include_once("includes/header.php");
 include_once("config/config.php");
+include_once("includes/camps_disciplines_competicio.php");
 
-// Només hi pot entrar l'administrador d'un club (club.id_admin)
-$user = get_UserInfo();
+
+/* ---------- 1. ACCÉS ---------- */
+
+$user = get_UserInfo($_SESSION['user']);
 $id_usuari = (int) $_SESSION['user'];
 $club = $user ? Get_ClubFromAdmin($id_usuari) : null;
 if (!$club) {
+    // No administra cap club: fora del panell
     header("Location: index.php");
     exit;
 }
 $id_club = (int) $club['id_club'];
 $username = $user['username'];
-
 $tipus_valids = Get_TipusCompeticio();
-$missatge = null;
-$error = null;
 
+
+/* ---------- 2. ACCIONS ----------
+ * Cada formulari envia un camp ocult "accio" que diu quina funció s'ha d'executar.
+ * Les funcions són a config/administracio/administracio.php: si tot va bé tornen
+ * a carregar aquest panell; si no, retornen el text de l'error.
+ */
+$pagina = 'admin_club.php';
+$error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $accio = $_POST['accio'] ?? '';
-
-    if ($accio === 'afegir_membre') {
-        // Afegeix un usuari que encara no és de cap club
-        $nou = Get_UserByUsername(trim($_POST['username'] ?? ''));
-        if (!$nou) {
-            $error = "No existeix cap usuari amb aquest nom d'usuari.";
-        } elseif ((int) $nou['id_club'] === $id_club) {
-            $error = "@" . $nou['username'] . " ja és membre del club.";
-        } elseif ($nou['id_club'] !== null) {
-            $error = "@" . $nou['username'] . " ja és membre d'un altre club.";
-        } elseif (Add_UserToClub((int) $nou['id_usuari'], $id_club)) {
-            header("Location: admin_club.php?ok=membre_afegit#membres");
-            exit;
-        } else {
-            $error = "No s'ha pogut afegir el membre.";
-        }
-    } elseif ($accio === 'treure_membre') {
-        $id_membre = (int) ($_POST['id_usuari'] ?? 0);
-        if ($id_membre === $id_usuari) {
-            $error = "No et pots treure a tu mateix del club.";
-        } elseif (!Is_ClubMember($id_membre, $id_club)) {
-            $error = "Aquest usuari no és membre del club.";
-        } elseif (Remove_UserFromClub($id_membre, $id_club)) {
-            header("Location: admin_club.php?ok=membre_tret#membres");
-            exit;
-        } else {
-            $error = "No s'ha pogut treure el membre.";
-        }
-    } elseif ($accio === 'afegir_competicio' || $accio === 'modificar_competicio') {
-        $dades = validar_competicio($tipus_valids);
-        $id = (int) ($_POST['id_competicio'] ?? 0);
-        // Disciplines marcades, validades segons el tipus de prova ($dades[4])
-        $ids_disciplines = is_string($dades) ? [] : validar_disciplines_competicio($dades[4]);
-        if (is_string($dades)) {
-            $error = $dades;
-        } elseif (is_string($ids_disciplines)) {
-            $error = $ids_disciplines;
-        } elseif ($accio === 'afegir_competicio') {
-            $dades[] = $id_club; // la competició l'organitza el club
-            $id_nova = New_Competition(...$dades);
-            if ($id_nova && Set_CompetitionDisciplines($id_nova, $ids_disciplines)) {
-                header("Location: admin_club.php?ok=afegida#competicions");
-                exit;
-            }
-            $error = "No s'ha pogut afegir la competició.";
-        } elseif (!Is_ClubCompetition($id, $id_club)) {
-            $error = "Només pots modificar les competicions del teu club.";
-        } elseif (Update_Competition($id, ...$dades) && Set_CompetitionDisciplines($id, $ids_disciplines)) {
-            header("Location: admin_club.php?ok=modificada#competicions");
-            exit;
-        } else {
-            $error = "No s'ha pogut modificar la competició.";
-        }
-    } elseif ($accio === 'eliminar_competicio') {
-        $id = (int) ($_POST['id_competicio'] ?? 0);
-        if (!Is_ClubCompetition($id, $id_club)) {
-            $error = "Només pots eliminar les competicions del teu club.";
-        } elseif (Delete_Competition($id)) {
-            header("Location: admin_club.php?ok=eliminada#competicions");
-            exit;
-        } else {
-            $error = "No s'ha pogut eliminar la competició.";
-        }
-    }
+    if ($accio === 'afegir_membre')        $error = afegir_membre($pagina, $id_club);
+    if ($accio === 'treure_membre')        $error = treure_membre($pagina, $id_club, $id_usuari);
+    if ($accio === 'afegir_competicio')    $error = afegir_competicio($pagina, $tipus_valids, $id_club);
+    if ($accio === 'modificar_competicio') $error = modificar_competicio($pagina, $tipus_valids, $id_club);
+    if ($accio === 'eliminar_competicio')  $error = eliminar_competicio($pagina, $id_club);
 }
 
-$ok = $_GET['ok'] ?? '';
-if ($ok === 'membre_afegit') $missatge = "El membre s'ha afegit al club.";
-if ($ok === 'membre_tret') $missatge = "El membre ja no forma part del club.";
-if ($ok === 'afegida') $missatge = "La competició s'ha afegit correctament.";
-if ($ok === 'modificada') $missatge = "La competició s'ha modificat correctament.";
-if ($ok === 'eliminada') $missatge = "La competició s'ha eliminat.";
+
+/* ---------- 3. MISSATGE D'ÈXIT ----------
+ * Després d'una acció correcta, la pàgina es torna a carregar amb ?ok=... a l'adreça.
+ */
+$missatge = missatge_ok();
+
+
+/* ---------- 4. DADES DE LA PÀGINA ---------- */
 
 $membres = Get_ClubMembers($id_club);
 $competicions = Get_CompetitionsFromClub($id_club);
+
+// Competició que s'està editant (quan s'ha clicat "Editar", l'adreça porta ?editar=id)
 $editar = null;
-if (isset($_GET['editar'])) {
-    foreach ($competicions as $c) {
-        if ((int) $c['id_competicio'] === (int) $_GET['editar']) { $editar = $c; break; }
+foreach ($competicions as $c) {
+    if ((int) $c['id_competicio'] === (int) ($_GET['editar'] ?? 0)) {
+        $editar = $c;
     }
 }
+
+// Total d'inscripcions a les competicions del club (per al resum de la barra lateral)
 $total_inscrits = 0;
 foreach ($competicions as $c) {
     $total_inscrits += (int) $c['inscrits'];
 }
 
-// Disciplines marcades a cada formulari (si hi ha hagut error es mantenen les que s'havien marcat)
+// Caselles de disciplines: totes les disciplines i quines surten marcades a cada formulari
 $disciplines = Get_Disciplines();
-$accio_post = $_POST['accio'] ?? '';
-$disciplines_post = array_map('intval', (array) ($_POST['disciplines'] ?? []));
-$sel_nova = $accio_post === 'afegir_competicio' ? $disciplines_post : [];
-$sel_editar = [];
+$marcades_nova = disciplines_marcades('afegir_competicio', []);
+$marcades_editar = [];
 if ($editar) {
-    $sel_editar = $accio_post === 'modificar_competicio' ? $disciplines_post : Get_CompetitionDisciplineIds((int) $editar['id_competicio']);
+    $marcades_editar = disciplines_marcades('modificar_competicio', Get_CompetitionDisciplineIds((int) $editar['id_competicio']));
 }
+
+// Tipus triat al formulari d'afegir (es manté si l'alta ha donat error)
+$tipus_nova = ($_POST['accio'] ?? '') === 'afegir_competicio' ? ($_POST['tipus'] ?? '') : '';
 ?>
 <!DOCTYPE html>
 <html lang="ca">
@@ -340,7 +306,7 @@ if ($editar) {
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <?php $seleccionades = $sel_editar; $prefix = 'edit'; include("includes/camps_disciplines_competicio.php"); ?>
+                        <?php camps_disciplines_competicio($disciplines, $marcades_editar, 'edit'); ?>
                     </div>
 
                     <div class="actions">
@@ -383,11 +349,11 @@ if ($editar) {
                             <label for="nou-tipus">Tipus</label>
                             <select id="nou-tipus" name="tipus" required>
                                 <?php foreach ($tipus_valids as $val => $etiqueta): ?>
-                                <option value="<?= h($val) ?>"<?= ($_POST['accio'] ?? '') === 'afegir_competicio' && ($_POST['tipus'] ?? '') === $val ? ' selected' : '' ?>><?= h($etiqueta) ?></option>
+                                <option value="<?= h($val) ?>"<?= $tipus_nova === $val ? ' selected' : '' ?>><?= h($etiqueta) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <?php $seleccionades = $sel_nova; $prefix = 'nou'; include("includes/camps_disciplines_competicio.php"); ?>
+                        <?php camps_disciplines_competicio($disciplines, $marcades_nova, 'nou'); ?>
                     </div>
 
                     <div class="actions">

@@ -1,48 +1,28 @@
 <?php
 include_once("includes/header.php");
 include_once("config/config.php");
+include_once("includes/camps_disciplines_competicio.php");
 
-$user = get_UserInfo();
+$user = get_UserInfo($_SESSION['user']);
 if (!$user || !Is_Admin()) {
     header("Location: index.php");
     exit;
 }
 
-// validar_competicio() i Get_TipusCompeticio() són a config/competicions/competicio.php
 $tipus_valids = Get_TipusCompeticio();
-$missatge = null;
-$error = null;
 
+// Accions dels formularis: funcions de config/administracio/administracio.php.
+// Sense club (null), l'administrador general pot gestionar qualsevol competició.
+$pagina = 'admin.php';
+$error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $accio = $_POST['accio'] ?? '';
-    if ($accio === 'afegir_competicio' || $accio === 'modificar_competicio') {
-        $dades = validar_competicio($tipus_valids);
-        // Disciplines marcades, validades segons el tipus de prova ($dades[4])
-        $ids_disciplines = is_string($dades) ? [] : validar_disciplines_competicio($dades[4]);
-        if (is_string($dades)) {
-            $error = $dades;
-        } elseif (is_string($ids_disciplines)) {
-            $error = $ids_disciplines;
-        } elseif ($accio === 'afegir_competicio') {
-            $id_nova = New_Competition(...$dades);
-            if ($id_nova && Set_CompetitionDisciplines($id_nova, $ids_disciplines)) {
-                header("Location: admin.php?ok=afegida#competicions");
-                exit;
-            }
-            $error = "No s'ha pogut afegir la competició.";
-        } else {
-            $id = (int) ($_POST['id_competicio'] ?? 0);
-            if ($id > 0 && Update_Competition($id, ...$dades) && Set_CompetitionDisciplines($id, $ids_disciplines)) {
-                header("Location: admin.php?ok=modificada#competicions");
-                exit;
-            }
-            $error = "No s'ha pogut modificar la competició.";
-        }
-    }
+    if ($accio === 'afegir_competicio')    $error = afegir_competicio($pagina, $tipus_valids);
+    if ($accio === 'modificar_competicio') $error = modificar_competicio($pagina, $tipus_valids);
 }
 
-if (($_GET['ok'] ?? '') === 'afegida') $missatge = "La competició s'ha afegit correctament.";
-if (($_GET['ok'] ?? '') === 'modificada') $missatge = "La competició s'ha modificat correctament.";
+// Missatge d'èxit després d'una acció (?ok=... a l'adreça)
+$missatge = missatge_ok();
 
 $competicions = Get_AllCompetitions();
 $editar = null;
@@ -52,14 +32,12 @@ if (isset($_GET['editar'])) {
     }
 }
 
-// Disciplines marcades a cada formulari (si hi ha hagut error es mantenen les que s'havien marcat)
+// Caselles de disciplines: totes les disciplines i quines surten marcades a cada formulari
 $disciplines = Get_Disciplines();
-$accio_post = $_POST['accio'] ?? '';
-$disciplines_post = array_map('intval', (array) ($_POST['disciplines'] ?? []));
-$sel_nova = $accio_post === 'afegir_competicio' ? $disciplines_post : [];
-$sel_editar = [];
+$marcades_nova = disciplines_marcades('afegir_competicio', []);
+$marcades_editar = [];
 if ($editar) {
-    $sel_editar = $accio_post === 'modificar_competicio' ? $disciplines_post : Get_CompetitionDisciplineIds((int) $editar['id_competicio']);
+    $marcades_editar = disciplines_marcades('modificar_competicio', Get_CompetitionDisciplineIds((int) $editar['id_competicio']));
 }
 ?>
 <!DOCTYPE html>
@@ -356,7 +334,7 @@ if ($editar) {
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <?php $seleccionades = $sel_editar; $prefix = 'edit'; include("includes/camps_disciplines_competicio.php"); ?>
+                        <?php camps_disciplines_competicio($disciplines, $marcades_editar, 'edit'); ?>
                     </div>
 
                     <div class="actions">
@@ -403,7 +381,7 @@ if ($editar) {
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <?php $seleccionades = $sel_nova; $prefix = 'nou'; include("includes/camps_disciplines_competicio.php"); ?>
+                        <?php camps_disciplines_competicio($disciplines, $marcades_nova, 'nou'); ?>
                     </div>
 
                     <div class="actions">

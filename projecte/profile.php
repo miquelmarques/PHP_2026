@@ -3,7 +3,7 @@ include_once("includes/header.php");
 include_once("config/config.php");
 
 # Funció get_UserInfo
-$user = get_UserInfo();
+$user = get_UserInfo($_SESSION['user']);
 if (!$user) {
     header("Location: login.php");
     exit;

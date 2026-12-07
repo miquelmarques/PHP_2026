@@ -5,7 +5,7 @@ include_once("config/config.php");
 
 
 
-$user = get_UserInfo();
+$user = get_UserInfo($_SESSION['user']);
 if (!$user) {
     header("Location: login.php");
     exit;
