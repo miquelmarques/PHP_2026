@@ -90,6 +90,7 @@ FUNCIONALITATS EXTRA
 - Competicions amb diverses disciplines.
 - Panell propi per als gestors de club.
 - Seguiment entre usuaris i activitat recent de la comunitat.
+- Paginació de les llistes d'usuaris i competicions de l'administrador.
 
 
 ESTRUCTURA DEL PROJECTE

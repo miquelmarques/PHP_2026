@@ -120,11 +120,11 @@ if (isset($_SESSION['user'])) {
                                     <span class="month"><?php echo strtoupper(mb_substr($CALENDAR_LIB[$i], 0, 3)) ?></span>
                                 </div>
                                 <div class="body">
-                                    <strong><?php echo $competicio['nom'] ?></strong>
-                                    <span><?php echo $competicio['ubicacio'] ?> · <?php echo $competicio['hora'] . ":00" ?> ·
+                                    <strong><?php echo h($competicio['nom']) ?></strong>
+                                    <span><?php echo h($competicio['ubicacio']) ?> · <?php echo $competicio['hora'] . ":00" ?> ·
                                         <?php echo $competicio['distancia_km'] ?> km</span>
                                 </div>
-                                <span class="tag"><?php echo $competicio['tipus'] ?></span>
+                                <span class="tag"><?php echo h($competicio['tipus']) ?></span>
                                 <?php if (in_array($competicio['id_competicio'], $inscripcions_ids)): ?>
                                     <a href="inscripcio.php?id=<?php echo $competicio['id_competicio'] ?>" class="button small">✓
                                         Inscrit · Veure</a>
@@ -168,9 +168,9 @@ if (isset($_SESSION['user'])) {
                                 </div>
                                 <div>
                                     <div class="event-name"><a
-                                            href="inscripcio.php?id=<?php echo $uc['id_competicio'] ?>"><?php echo $uc['nom'] ?></a>
+                                            href="inscripcio.php?id=<?php echo $uc['id_competicio'] ?>"><?php echo h($uc['nom']) ?></a>
                                     </div>
-                                    <div class="event-loc"><?php echo $uc['ubicacio'] . " · " . $uc['tipus'] ?></div>
+                                    <div class="event-loc"><?php echo h($uc['ubicacio'] . " · " . $uc['tipus']) ?></div>
                                 </div>
                             </div>
                         </div>

@@ -146,12 +146,14 @@ function Delete_Inscripcio($id_usuari, $id_competicio) {
 
 # funcions d'administració de competicions
 
+// Totes les competicions: primer les properes i després les ja disputades
 function Get_AllCompetitions() {
   global $conn;
   $sql = "SELECT c.*, DATE_FORMAT(c.data, '%d/%m/%Y') AS data_fmt, DATE_FORMAT(c.data, '%H:%i') AS hora,
                  DATE_FORMAT(c.data, '%Y-%m-%dT%H:%i') AS data_input,
                  " . Sql_DisciplinesCompeticio() . " AS disciplines
-          FROM competicio c ORDER BY c.data";
+          FROM competicio c
+          ORDER BY c.data < NOW(), ABS(TIMESTAMPDIFF(SECOND, NOW(), c.data))";
   $result = mysqli_query($conn, $sql);
   return mysqli_fetch_all($result, MYSQLI_ASSOC);
 }

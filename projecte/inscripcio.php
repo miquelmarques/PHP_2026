@@ -82,7 +82,7 @@ $any = date('Y', strtotime($competicio['data']));
             <article class="post">
                 <header>
                     <div class="title">
-                        <h2><?php echo $competicio['nom'] ?></h2>
+                        <h2><?php echo h($competicio['nom']) ?></h2>
                     </div>
                     <div class="meta">
                         <span class="published"><?php echo $competicio['dia'] . " " . $mes . " " . $any ?></span>
@@ -105,11 +105,11 @@ $any = date('Y', strtotime($competicio['data']));
                             <span class="month"><?php echo strtoupper(mb_substr($mes, 0, 3)) ?></span>
                         </div>
                         <div class="body">
-                            <strong><?php echo $competicio['nom'] ?></strong>
-                            <span><?php echo $competicio['ubicacio'] ?? '' ?> · <?php echo $competicio['hora'] ?> ·
+                            <strong><?php echo h($competicio['nom']) ?></strong>
+                            <span><?php echo h($competicio['ubicacio'] ?? '') ?> · <?php echo $competicio['hora'] ?> ·
                                 <?php echo $competicio['distancia_km'] ?> km</span>
                         </div>
-                        <span class="tag"><?php echo $competicio['tipus'] ?></span>
+                        <span class="tag"><?php echo h($competicio['tipus']) ?></span>
                     </div>
                 </div>
 

@@ -123,11 +123,11 @@ if ($pb) {
         <section id="sidebar">
 
             <section id="intro">
-                <div class="avatar large" aria-hidden="true"><?php echo "$inicials" ?></div>
+                <div class="avatar large" aria-hidden="true"><?php echo h($inicials) ?></div>
                 <header>
-                    <h2><?php echo "$nom_complet" ?></h2>
-                    <p>@<?php echo "$username" ?></p>
-                    <span class="tag"> <?php echo "$rol" ?></span>
+                    <h2><?php echo h($nom_complet) ?></h2>
+                    <p>@<?php echo h($username) ?></p>
+                    <span class="tag"> <?php echo h($rol) ?></span>
                 </header>
                 <div class="actions">
                     <a href="edit_profile.php" class="button small">Editar perfil</a>
@@ -140,15 +140,15 @@ if ($pb) {
                 <dl class="datalist">
                     <div>
                         <dt>Nom complet</dt>
-                        <dd><?php echo "$nom_complet" ?></dd>
+                        <dd><?php echo h($nom_complet) ?></dd>
                     </div>
                     <div>
                         <dt>Nom d'usuari</dt>
-                        <dd><?php echo "$username" ?></dd>
+                        <dd><?php echo h($username) ?></dd>
                     </div>
                     <div>
                         <dt>Correu</dt>
-                        <dd><?php echo "$email" ?></dd>
+                        <dd><?php echo h($email) ?></dd>
                     </div>
                     <div>
                         <dt>Naixement</dt>
@@ -156,11 +156,11 @@ if ($pb) {
                     </div>
                     <div>
                         <dt>Club</dt>
-                        <dd><?php echo "$club" ?></dd>
+                        <dd><?php echo h($club) ?></dd>
                     </div>
                     <div>
                         <dt>Rol</dt>
-                        <dd><?php echo "$rol" ?></dd>
+                        <dd><?php echo h($rol) ?></dd>
                     </div>
                 </dl>
             </section>

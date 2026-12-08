@@ -1281,6 +1281,13 @@ input[type="checkbox"] {
     font-size: 0.9rem;
 }
 
+/* Botons de pàgina sota les llistes de l'administrador */
+.paginacio {
+    align-items: center;
+    justify-content: center;
+    margin-top: 1.5rem;
+}
+
 .form-foot {
     display: flex;
     flex-wrap: wrap;

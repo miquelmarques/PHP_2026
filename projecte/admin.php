@@ -2,6 +2,7 @@
 include_once("includes/control_acces.php");
 include_once("config/config.php");
 include_once("includes/camps_disciplines_competicio.php");
+include_once("includes/paginacio.php");
 
 $user = get_UserInfo($_SESSION['user']);
 if (!$user || !Is_Admin()) {
@@ -40,6 +41,12 @@ if (isset($_GET['editar'])) {
         if ((int) $c['id_competicio'] === (int) $_GET['editar']) { $editar = $c; break; }
     }
 }
+
+// Paginació: 15 files per pàgina a les dues llistes
+[$usuaris_pagina, $pag_u, $total_u] = paginar($usuaris, $_GET['pag_u'] ?? 1, 15);
+[$competicions_pagina, $pag_c, $total_c] = paginar($competicions, $_GET['pag_c'] ?? 1, 15);
+// Adreça base dels botons de pàgina (conserven la cerca i la pàgina de l'altra llista)
+$adreca = "admin.php?cerca=" . urlencode($cerca);
 
 // Caselles de disciplines: totes les disciplines i quines surten marcades a cada formulari
 $disciplines = Get_Disciplines();
@@ -130,7 +137,7 @@ if ($editar) {
                             <?php if (!$usuaris): ?>
                             <tr><td colspan="4">Cap usuari coincideix amb la cerca.</td></tr>
                             <?php endif; ?>
-                            <?php foreach ($usuaris as $u):
+                            <?php foreach ($usuaris_pagina as $u):
                                 $id_fila = (int) $u['id_usuari'];
                                 $es_admin = $u['rol'] === 'admin';
                                 $nom_complet = $u['nom'] . ' ' . $u['cognoms']; ?>
@@ -184,6 +191,7 @@ if ($editar) {
                         </tbody>
                     </table>
                 </div>
+                <?php mostrar_paginacio($pag_u, $total_u, $adreca . "&pag_c=" . $pag_c . "&pag_u=", "usuaris"); ?>
             </article>
 
             <!-- ===== COMPETICIONS: modificar i eliminar ===== -->
@@ -214,7 +222,7 @@ if ($editar) {
                             <?php if (!$competicions): ?>
                             <tr><td colspan="5">Encara no hi ha cap competició.</td></tr>
                             <?php endif; ?>
-                            <?php foreach ($competicions as $c):
+                            <?php foreach ($competicions_pagina as $c):
                                 $id = (int) $c['id_competicio'];
                                 $actiu = $editar && (int) $editar['id_competicio'] === $id; ?>
                             <tr<?= $actiu ? ' class="editing"' : '' ?>>
@@ -228,7 +236,7 @@ if ($editar) {
                                 <td class="num hide-sm"><?= $c['distancia_km'] !== null ? number_format((float) $c['distancia_km'], 2, ',', '.') : '—' ?></td>
                                 <td class="num">
                                     <div class="row-actions">
-                                        <a href="admin.php?editar=<?= $id ?>#editar-competicio" class="button small<?= $actiu ? ' primary' : '' ?>"><?= $actiu ? 'Editant' : 'Editar' ?></a>
+                                        <a href="admin.php?editar=<?= $id ?>&amp;pag_c=<?= $pag_c ?>#editar-competicio" class="button small<?= $actiu ? ' primary' : '' ?>"><?= $actiu ? 'Editant' : 'Editar' ?></a>
                                         <form method="post" action="admin.php"
                                             onsubmit="return confirm('Segur que vols eliminar aquesta competició?')">
                                             <input type="hidden" name="accio" value="eliminar_competicio">
@@ -242,6 +250,7 @@ if ($editar) {
                         </tbody>
                     </table>
                 </div>
+                <?php mostrar_paginacio($pag_c, $total_c, $adreca . "&pag_u=" . $pag_u . "&pag_c=", "competicions"); ?>
             </article>
 
             <!-- ===== EDITAR COMPETICIÓ (apareix quan es clica "Editar") ===== -->
