@@ -198,7 +198,7 @@ if ($pb) {
                 <ul class="links">
                     <li><a href="index.php">Inici</a></li>
                     <li><a href="xarxa.php">Xarxa</a></li>
-                    <li><a href="contacte.php">Contacte</a></li>
+                    <li><a href="mailto:miquelmb11@gmail.com">Contacte</a></li>
                 </ul>
                 <p class="copyright">&copy; 2026 AthNet. Tots els drets reservats.<br>
                     Disseny: <a href="https://html5up.net">HTML5 UP</a></p>

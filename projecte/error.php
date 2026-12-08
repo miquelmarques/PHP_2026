@@ -37,6 +37,7 @@ $missatges_error = [
     'username_no_valid'       => "El nom d'usuari només pot tenir lletres, números, punts, guions i guions baixos (sense espais).",
     'username_repetit'        => "El nom d'usuari «{valor}» ja està en ús. Tria'n un altre.",
     'email_repetit'           => "Ja hi ha un compte amb el correu «{valor}».",
+    'contrasenya_actual'      => "La contrasenya actual no és correcta.",
     'contrasenya_curta'       => "La contrasenya ha de tenir com a mínim 8 caràcters.",
     'contrasenyes_diferents'  => "Les dues contrasenyes no coincideixen.",
     'termes_no_acceptats'     => "Has d'acceptar els termes i condicions per crear el compte.",

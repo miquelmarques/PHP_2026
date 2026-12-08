@@ -5,6 +5,10 @@ include_once("config/config.php");
 $comp = Get_UpcomingCompetitions(2);
 $activitats = Get_ActivitiesRecentActivities();
 
+// Qui està mirant la pàgina: el contingut central canvia segons el rol
+$id_usuari = (int) ($_SESSION['user'] ?? 0);
+$user = $id_usuari > 0 ? get_UserInfo($id_usuari) : null;
+
 ?>
 <!DOCTYPE html>
 <html lang="ca">
@@ -29,82 +33,25 @@ $activitats = Get_ActivitiesRecentActivities();
         <!-- CONTINGUT PRINCIPAL -->
         <main id="main">
 
-            <article class="post">
-                <header>
-                    <div class="title">
-                        <h2>La xarxa social per a atletes</h2>
-                        <p>Entrena, competeix i comparteix cada marca</p>
-                    </div>
-                    <div class="meta">
-                        <span class="published">Temporada 2026</span>
-                        <span class="author"><span class="name">Comunitat <b>AthNet</b></span></span>
-                    </div>
-                </header>
+            <?php if (!$user): ?>
+                <?php include("includes/inici_visitant.php"); ?>
+            <?php else: ?>
+                <div class="page-title">
+                    <h2>Hola, <?= h($user['nom']) ?></h2>
+                    <p>Això és el que tens avui a AthNet</p>
+                </div>
 
-                <ul class="lanes" aria-label="La comunitat en xifres">
-                    <li><b>2.5K+</b> Atletes</li>
-                    <li><b>150+</b> Proves</li>
-                    <li><b>50+</b> Clubs</li>
-                </ul>
-
-                <p>Connecta amb corredors, comparteix els teus entrenaments, competeix en proves i segueix el teu
-                    progrés. AthNet és la comunitat d'atletisme que estaves buscant.</p>
-
-                <footer>
-                    <div class="actions">
-                        <a href="xarxa.php" class="button primary">Veure la xarxa</a>
-                        <a href="#features" class="button">Descobreix més</a>
-                    </div>
-                </footer>
-            </article>
-
-            <article class="post" id="features">
-                <header>
-                    <div class="title">
-                        <h2>Què pots fer a AthNet?</h2>
-                        <p>Tot el que necessita un atleta, en un sol lloc</p>
-                    </div>
-                </header>
-
-                <ul class="features">
-                    <li>
-                        <span class="icon" aria-hidden="true">🏃</span>
-                        <h3>Registra els teus entrenaments</h3>
-                        <p>Puja els teus temps, distàncies i marques personals. Porta un seguiment complet del teu
-                            progrés com a atleta.</p>
-                    </li>
-                    <li>
-                        <span class="icon" aria-hidden="true">📅</span>
-                        <h3>Calendari de competicions</h3>
-                        <p>Consulta les properes proves d'atletisme, inscriu-te i no et perdis cap cursa ni
-                            campionat.</p>
-                    </li>
-                    <li>
-                        <span class="icon" aria-hidden="true">🏆</span>
-                        <h3>Classificacions en viu</h3>
-                        <p>Segueix les classificacions en temps real, compara els teus resultats i competeix amb
-                            altres atletes.</p>
-                    </li>
-                    <li>
-                        <span class="icon" aria-hidden="true">👥</span>
-                        <h3>Connecta amb la comunitat</h3>
-                        <p>Segueix altres corredors, comenta les seves marques, uneix-te a clubs i forma part d'una
-                            gran comunitat.</p>
-                    </li>
-                    <li>
-                        <span class="icon" aria-hidden="true">📊</span>
-                        <h3>Estadístiques avançades</h3>
-                        <p>Gràfiques del teu rendiment, comparacions per temporada i anàlisi de les teves millors
-                            marques.</p>
-                    </li>
-                    <li>
-                        <span class="icon" aria-hidden="true">📰</span>
-                        <h3>Notícies d'atletisme</h3>
-                        <p>Les últimes novetats del món de l'atletisme, resultats de grans competicions i entrevistes
-                            a atletes.</p>
-                    </li>
-                </ul>
-            </article>
+                <?php
+                // Cada rol afegeix el seu bloc. El d'atleta el veu tothom que ha entrat.
+                if (Is_Admin()) {
+                    include("includes/inici_admin.php");
+                }
+                if (Is_ClubAdmin()) {
+                    include("includes/inici_club.php");
+                }
+                include("includes/inici_atleta.php");
+                ?>
+            <?php endif; ?>
 
         </main>
 
@@ -167,8 +114,8 @@ $activitats = Get_ActivitiesRecentActivities();
                             $antiguitat = floor($diferencia / 86400) . ' dies';
                         }
                         echo '<li>
-                        <span class="avatar" aria-hidden="true">'.$inicials.'</span>
-                        <p><strong>'.$a['nom'] . ' ' . $a['cognoms'].'</strong> ha registrat una activitat nova!
+                        <span class="avatar" aria-hidden="true">'.htmlspecialchars($inicials).'</span>
+                        <p><strong>'.htmlspecialchars($a['nom'] . ' ' . $a['cognoms']).'</strong> ha registrat una activitat nova!
                             <span class="detail">'.$detall.'</span>
                             <span class="when">fa '.$antiguitat.'</span>
                         </p>
@@ -190,10 +137,10 @@ $activitats = Get_ActivitiesRecentActivities();
                 <ul class="links">
                     <li><a href="xarxa.php">Xarxa</a></li>
                     <li><a href="profile.php">Perfil</a></li>
-                    <li><a href="contacte.php">Contacte</a></li>
-                    <li><a href="#">Instagram</a></li>
-                    <li><a href="#">Twitter</a></li>
-                    <li><a href="#">Strava</a></li>
+                    <li><a href="mailto:miquelmb11@gmail.com">Contacte</a></li>
+                    <li><a href="https://www.instagram.com/accounts/login/" target="_blank" rel="noopener">Instagram</a></li>
+                    <li><a href="https://x.com/i/flow/login" target="_blank" rel="noopener">Twitter</a></li>
+                    <li><a href="https://www.strava.com/login" target="_blank" rel="noopener">Strava</a></li>
                 </ul>
                 <p class="copyright">&copy; 2026 AthNet. Tots els drets reservats.<br>
                     Disseny: <a href="https://html5up.net">HTML5 UP</a></p>

@@ -74,7 +74,6 @@ $compte_creat = isset($_GET['registrat']);
 
                 <div class="form-foot">
                     <p>No tens compte? <a href="registre.php">Registra't gratis</a></p>
-                    <p><a href="#">Has oblidat la contrasenya?</a></p>
                 </div>
             </article>
         </main>

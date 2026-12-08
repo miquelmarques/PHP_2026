@@ -358,3 +358,25 @@ function Delete_Activity($id_activitat, $id_usuari) {
   mysqli_stmt_close($stmt);
   return $ok;
 }
+
+// Últimes activitats dels membres d'un club (per a l'inici del gestor del club)
+function Get_ClubRecentActivities($id_club, $limit)
+{
+  global $conn;
+  $sql = "SELECT u.id_usuari, u.nom, u.cognoms, c.nom AS titol, c.data AS data, a.durada, a.marca,
+                 d.nom AS disciplina, d.tipus_resultat
+          FROM activitat a
+          JOIN usuari u ON u.id_usuari = a.id_usuari
+          JOIN competicio c ON c.id_competicio = a.id_competicio
+          JOIN disciplina d ON d.id_disciplina = a.id_disciplina
+          WHERE u.id_club = ?
+          ORDER BY c.data DESC
+          LIMIT ?";
+  $stmt = mysqli_prepare($conn, $sql);
+  mysqli_stmt_bind_param($stmt, "ii", $id_club, $limit);
+  mysqli_stmt_execute($stmt);
+  $result = mysqli_stmt_get_result($stmt);
+  $activitats = mysqli_fetch_all($result, MYSQLI_ASSOC);
+  mysqli_stmt_close($stmt);
+  return $activitats;
+}

@@ -408,7 +408,8 @@ function Get_AdminSummary()
   $sql = "SELECT (SELECT COUNT(*) FROM usuari) AS usuaris,
                  (SELECT COUNT(*) FROM usuari WHERE rol = 'admin') AS administradors,
                  (SELECT COUNT(*) FROM inscripcio) AS inscripcions,
-                 (SELECT COUNT(*) FROM club) AS clubs";
+                 (SELECT COUNT(*) FROM club) AS clubs,
+                 (SELECT COUNT(*) FROM competicio) AS competicions";
   $result = mysqli_query($conn, $sql);
   return mysqli_fetch_assoc($result);
 }
@@ -467,4 +468,136 @@ function New_Club($nom, $ciutat)
   $ok = mysqli_stmt_execute($stmt);
   mysqli_stmt_close($stmt);
   return $ok;
+}
+
+// Els últims usuaris que s'han registrat (per a l'inici de l'administrador)
+function Get_LatestUsers($limit)
+{
+  global $conn;
+  $sql = "SELECT u.id_usuari, u.nom, u.cognoms, u.username, u.data_registre, c.nom AS nom_club
+          FROM usuari u
+          LEFT JOIN club c ON c.id_club = u.id_club
+          ORDER BY u.data_registre DESC, u.id_usuari DESC
+          LIMIT ?";
+  $stmt = mysqli_prepare($conn, $sql);
+  mysqli_stmt_bind_param($stmt, "i", $limit);
+  mysqli_stmt_execute($stmt);
+  $result = mysqli_stmt_get_result($stmt);
+  $usuaris = mysqli_fetch_all($result, MYSQLI_ASSOC);
+  mysqli_stmt_close($stmt);
+  return $usuaris;
+}
+
+
+# ---------- Editar el propi perfil (edit_profile.php) ----------
+
+// Desa les dades personals de l'usuari. Retorna la llista d'errors (buida si tot ha anat bé).
+function update_profile_athnet($id_usuari)
+{
+  global $conn;
+  $actual = get_UserInfo($id_usuari);
+
+  $nom = trim($_POST['nom'] ?? '');
+  $cognoms = trim($_POST['cognoms'] ?? '');
+  $username = trim($_POST['username'] ?? '');
+  $email = trim($_POST['email'] ?? '');
+  $data_naixement = $_POST['data_naixement'] ?? '';
+  $errors = [];
+
+  // 1. Nom i cognoms
+  if (esta_buit($nom)) {
+    $errors[] = missatge_error('camp_buit', 'Nom');
+  } elseif (es_massa_llarg($nom, 50)) {
+    $errors[] = missatge_error('massa_llarg', 'Nom', 50);
+  }
+  if (esta_buit($cognoms)) {
+    $errors[] = missatge_error('camp_buit', 'Cognoms');
+  } elseif (es_massa_llarg($cognoms, 100)) {
+    $errors[] = missatge_error('massa_llarg', 'Cognoms', 100);
+  }
+
+  // 2. Nom d'usuari: només es mira si està repetit quan l'ha canviat
+  if (esta_buit($username)) {
+    $errors[] = missatge_error('camp_buit', "Nom d'usuari");
+  } elseif (es_massa_llarg($username, 50)) {
+    $errors[] = missatge_error('massa_llarg', "Nom d'usuari", 50);
+  } elseif (!preg_match('/^[a-zA-Z0-9._-]+$/', $username)) {
+    $errors[] = missatge_error('username_no_valid');
+  } elseif (strtolower($username) !== strtolower($actual['username']) && Exists_Username($username)) {
+    $errors[] = missatge_error('username_repetit', '', $username);
+  }
+
+  // 3. Correu
+  if (esta_buit($email)) {
+    $errors[] = missatge_error('camp_buit', 'Correu electrònic');
+  } elseif (!es_email_valid($email)) {
+    $errors[] = missatge_error('email_no_valid');
+  } elseif (strtolower($email) !== strtolower($actual['email']) && Exists_Email($email)) {
+    $errors[] = missatge_error('email_repetit', '', $email);
+  }
+
+  // 4. Data de naixement
+  if (esta_buit($data_naixement)) {
+    $errors[] = missatge_error('camp_buit', 'Data de naixement');
+  } elseif (!es_data_valida($data_naixement)) {
+    $errors[] = missatge_error('data_no_valida', 'Data de naixement');
+  } elseif ($data_naixement > date('Y-m-d')) {
+    $errors[] = missatge_error('data_futura');
+  }
+
+  // 5. Club: qui gestiona un club no el pot canviar (ha de continuar sent-ne membre)
+  if (Get_ClubFromAdmin($id_usuari)) {
+    $id_club = $actual['id_club'];
+  } else {
+    $id_club = (int) ($_POST['id_club'] ?? 0);
+    if ($id_club === 0) {
+      $id_club = null;   // sense club
+    } elseif (!in_array($id_club, array_column(Get_ClubsWithAdmin(), 'id_club'))) {
+      $errors[] = missatge_error('opcio_no_valida', 'Club');
+    }
+  }
+
+  if (count($errors) > 0) {
+    return $errors;
+  }
+
+  $sql = "UPDATE usuari SET nom = ?, cognoms = ?, username = ?, email = ?, data_naixement = ?, id_club = ?
+          WHERE id_usuari = ?";
+  $stmt = mysqli_prepare($conn, $sql);
+  mysqli_stmt_bind_param($stmt, "sssssii", $nom, $cognoms, $username, $email, $data_naixement, $id_club, $id_usuari);
+  $ok = mysqli_stmt_execute($stmt);
+  mysqli_stmt_close($stmt);
+
+  if (!$ok) {
+    return [missatge_error('no_desat')];
+  }
+  return [];
+}
+
+// Canvia la contrasenya: cal escriure l'actual i la nova dues vegades.
+function change_password_athnet($id_usuari)
+{
+  global $conn;
+  $usuari = get_UserInfo($id_usuari);
+
+  $actual = $_POST['password_actual'] ?? '';
+  $nova = $_POST['password'] ?? '';
+  $repetida = $_POST['password_confirm'] ?? '';
+
+  if (esta_buit($actual)) return [missatge_error('camp_buit', 'Contrasenya actual')];
+  if (!password_verify($actual, $usuari['password'])) return [missatge_error('contrasenya_actual')];
+  if (esta_buit($nova)) return [missatge_error('camp_buit', 'Contrasenya nova')];
+  if (mb_strlen($nova) < 8) return [missatge_error('contrasenya_curta')];
+  if ($nova !== $repetida) return [missatge_error('contrasenyes_diferents')];
+
+  $xifrada = password_hash($nova, PASSWORD_DEFAULT);
+  $stmt = mysqli_prepare($conn, "UPDATE usuari SET password = ? WHERE id_usuari = ?");
+  mysqli_stmt_bind_param($stmt, "si", $xifrada, $id_usuari);
+  $ok = mysqli_stmt_execute($stmt);
+  mysqli_stmt_close($stmt);
+
+  if (!$ok) {
+    return [missatge_error('no_desat')];
+  }
+  return [];
 }

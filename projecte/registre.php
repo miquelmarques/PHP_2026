@@ -96,7 +96,7 @@ $v_club = $_POST['club'] ?? '';
                         <div class="field full">
                             <label class="check" for="terms">
                                 <input type="checkbox" id="terms" name="terms" required>
-                                <span>Accepto els <a href="#">termes i condicions</a> i la <a href="#">política de
+                                <span>Accepto els <a href="termes.html#termes" target="_blank">termes i condicions</a> i la <a href="termes.html#privacitat" target="_blank">política de
                                         privacitat</a> d'AthNet.</span>
                             </label>
                         </div>

@@ -72,7 +72,8 @@ if ($header_connectat && $_SESSION['es_admin_club']) {
             <?php if ($header_connectat): ?>
             <li>
                 <a href="profile.php" class="compte">
-                    <span class="compte-nom"><?= htmlspecialchars($_SESSION['nom']) ?> · </span><?= $_SESSION['rol'] ?></span>
+                    <span class="compte-nom"><?= htmlspecialchars($_SESSION['nom']) ?> ·<?= $_SESSION['rol'] ?></span>
+
                 </a>
             </li>
             <li><a href="logout.php">Sortir</a></li>
