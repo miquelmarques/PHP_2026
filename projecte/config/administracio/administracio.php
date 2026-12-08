@@ -16,10 +16,11 @@
 
 /* ---------- Navegació i missatges ---------- */
 
-// Torna a carregar el panell $pagina amb el missatge $ok, a la secció $seccio de la pàgina
-function tornar_al_panell($pagina, $ok, $seccio)
+// Torna a carregar el panell $pagina amb el missatge $ok.
+// La pàgina queda a dalt de tot, que és on es veu el missatge.
+function tornar_al_panell($pagina, $ok)
 {
-    header("Location: $pagina?ok=$ok#$seccio");
+    header("Location: $pagina?ok=$ok");
     exit;
 }
 
@@ -32,6 +33,8 @@ function missatge_ok()
         'afegida'       => "La competició s'ha afegit correctament.",
         'modificada'    => "La competició s'ha modificat correctament.",
         'eliminada'     => "La competició s'ha eliminat.",
+        'club_creat'    => "El club s'ha creat. Ja pots assignar-li un gestor des de la llista d'usuaris.",
+        'permisos_desats' => "Els permisos de l'usuari s'han desat.",
     ];
     return $missatges[$_GET['ok'] ?? ''] ?? null;
 }
@@ -51,7 +54,7 @@ function afegir_membre($pagina, $id_club)
     if ($nou['id_club'] !== null) return missatge_error('membre_altre_club', '', $nou['username']);
     if (!Add_UserToClub((int) $nou['id_usuari'], $id_club)) return missatge_error('no_desat');
 
-    tornar_al_panell($pagina, 'membre_afegit', 'membres');
+    tornar_al_panell($pagina, 'membre_afegit');
 }
 
 // Treu un membre del club (l'administrador del club no es pot treure a si mateix)
@@ -63,7 +66,7 @@ function treure_membre($pagina, $id_club, $id_admin)
     if (!Is_ClubMember($id_membre, $id_club)) return missatge_error('no_es_membre');
     if (!Remove_UserFromClub($id_membre, $id_club)) return missatge_error('no_desat');
 
-    tornar_al_panell($pagina, 'membre_tret', 'membres');
+    tornar_al_panell($pagina, 'membre_tret');
 }
 
 
@@ -97,7 +100,7 @@ function afegir_competicio($pagina, $tipus_valids, $id_club = null)
     $id_nova = New_Competition(...$dades);
     if (!$id_nova || !Set_CompetitionDisciplines($id_nova, $disciplines)) return missatge_error('no_desat');
 
-    tornar_al_panell($pagina, 'afegida', 'competicions');
+    tornar_al_panell($pagina, 'afegida');
 }
 
 // Modifica una competició i les seves disciplines
@@ -121,7 +124,7 @@ function modificar_competicio($pagina, $tipus_valids, $id_club = null)
 
     if (!Update_Competition($id, ...$dades) || !Set_CompetitionDisciplines($id, $disciplines)) return missatge_error('no_desat');
 
-    tornar_al_panell($pagina, 'modificada', 'competicions');
+    tornar_al_panell($pagina, 'modificada');
 }
 
 // Elimina una competició. No es pot eliminar si té inscripcions (elements relacionats).
@@ -136,5 +139,61 @@ function eliminar_competicio($pagina, $id_club = null)
 
     if (!Delete_Competition($id)) return missatge_error('no_desat');
 
-    tornar_al_panell($pagina, 'eliminada', 'competicions');
+    tornar_al_panell($pagina, 'eliminada');
+}
+
+
+/* ---------- Usuaris (només l'administrador general) ---------- */
+
+// Desa els permisos de l'usuari triat al formulari: el rol i el club que gestiona.
+// $id_admin és qui fa el canvi: no es pot canviar el rol a si mateix (es quedaria sense accés).
+function desar_permisos($pagina, $id_admin)
+{
+    $id = (int) ($_POST['id_usuari'] ?? 0);
+    $usuari = get_UserInfo($id);
+    if (!$usuari) return missatge_error('usuari_no_trobat');
+
+    // A la fila d'un mateix no hi ha desplegable de rol: es manté el que té
+    $rol = $_POST['rol'] ?? $usuari['rol'];
+    $id_club = (int) ($_POST['club_gestionat'] ?? 0);
+
+    // Primer es comprova tot, i només després es desa
+    if ($rol !== $usuari['rol']) {
+        if ($id === $id_admin) return missatge_error('rol_propi');
+        if ($rol !== 'usuari' && $rol !== 'admin') return missatge_error('opcio_no_valida', 'Rol');
+    }
+    $clubs = array_column(Get_ClubsWithAdmin(), 'id_club');
+    if ($id_club !== 0 && !in_array($id_club, $clubs)) return missatge_error('opcio_no_valida', 'Club que gestiona');
+
+    if ($rol !== $usuari['rol'] && !Update_UserRole($id, $rol)) return missatge_error('no_desat');
+
+    // El club només es toca si s'ha triat un de diferent del que ja gestiona
+    $actual = Get_ClubFromAdmin($id);
+    $id_actual = $actual ? (int) $actual['id_club'] : 0;
+    if ($id_club !== $id_actual && !Set_ClubManager($id, $id_club)) return missatge_error('no_desat');
+
+    tornar_al_panell($pagina, 'permisos_desats');
+}
+
+
+/* ---------- Clubs (només l'administrador general) ---------- */
+
+// Crea un club amb les dades del formulari. El nom no es pot repetir.
+function afegir_club($pagina)
+{
+    $nom = trim($_POST['nom_club'] ?? '');
+    $ciutat = trim($_POST['ciutat_club'] ?? '');
+
+    if (esta_buit($nom)) return missatge_error('camp_buit', 'Nom del club');
+    if (es_massa_llarg($nom, 100)) return missatge_error('massa_llarg', 'Nom del club', 100);
+    if (es_massa_llarg($ciutat, 100)) return missatge_error('massa_llarg', 'Ciutat', 100);
+    if (Get_ClubIdByName($nom) !== null) return missatge_error('club_repetit', '', $nom);
+
+    // La ciutat és opcional
+    if ($ciutat === '') {
+        $ciutat = null;
+    }
+    if (!New_Club($nom, $ciutat)) return missatge_error('no_desat');
+
+    tornar_al_panell($pagina, 'club_creat');
 }

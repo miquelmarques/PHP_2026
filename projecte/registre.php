@@ -42,6 +42,9 @@ $v_club = $_POST['club'] ?? '';
 
 <body class="auth">
 
+    <!-- CAPÇALERA -->
+    <?php include("includes/header.php"); ?>
+
     <div id="wrapper">
 
         <!-- FORMULARI -->

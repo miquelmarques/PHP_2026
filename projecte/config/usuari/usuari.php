@@ -363,3 +363,108 @@ function Count_Followers($id_usuari)
   mysqli_stmt_close($stmt);
   return (int) $fila['total'];
 }
+
+
+# ---------- Gestió d'usuaris (panell d'administració) ----------
+
+// Usuaris que coincideixen amb la cerca (nom, cognoms, nom d'usuari o correu).
+// Amb la cerca buida surten tots. Ordre: primer els administradors, després per cognoms.
+function Search_Users($cerca)
+{
+  global $conn;
+  $patro = "%" . $cerca . "%";
+  $sql = "SELECT u.id_usuari, u.nom, u.cognoms, u.username, u.email, u.rol,
+                 c.nom AS nom_club,
+                 ga.id_club AS club_que_gestiona
+          FROM usuari u
+          LEFT JOIN club c ON c.id_club = u.id_club
+          LEFT JOIN club ga ON ga.id_admin = u.id_usuari
+          WHERE CONCAT(u.nom, ' ', u.cognoms) LIKE ? OR u.username LIKE ? OR u.email LIKE ?
+          ORDER BY u.rol = 'admin' DESC, u.cognoms, u.nom";
+  $stmt = mysqli_prepare($conn, $sql);
+  mysqli_stmt_bind_param($stmt, "sss", $patro, $patro, $patro);
+  mysqli_stmt_execute($stmt);
+  $result = mysqli_stmt_get_result($stmt);
+  $usuaris = mysqli_fetch_all($result, MYSQLI_ASSOC);
+  mysqli_stmt_close($stmt);
+  return $usuaris;
+}
+
+// Canvia el rol d'un usuari ('usuari' o 'admin')
+function Update_UserRole($id_usuari, $rol)
+{
+  global $conn;
+  $stmt = mysqli_prepare($conn, "UPDATE usuari SET rol = ? WHERE id_usuari = ?");
+  mysqli_stmt_bind_param($stmt, "si", $rol, $id_usuari);
+  $ok = mysqli_stmt_execute($stmt);
+  mysqli_stmt_close($stmt);
+  return $ok;
+}
+
+// Xifres del resum del panell: usuaris, administradors i inscripcions
+function Get_AdminSummary()
+{
+  global $conn;
+  $sql = "SELECT (SELECT COUNT(*) FROM usuari) AS usuaris,
+                 (SELECT COUNT(*) FROM usuari WHERE rol = 'admin') AS administradors,
+                 (SELECT COUNT(*) FROM inscripcio) AS inscripcions,
+                 (SELECT COUNT(*) FROM club) AS clubs";
+  $result = mysqli_query($conn, $sql);
+  return mysqli_fetch_assoc($result);
+}
+
+// Tots els clubs, amb el nom de qui els gestiona ara (si en tenen)
+function Get_ClubsWithAdmin()
+{
+  global $conn;
+  $sql = "SELECT c.id_club, c.nom, c.id_admin, u.nom AS gestor_nom, u.cognoms AS gestor_cognoms
+          FROM club c
+          LEFT JOIN usuari u ON u.id_usuari = c.id_admin
+          ORDER BY c.nom";
+  $result = mysqli_query($conn, $sql);
+  return mysqli_fetch_all($result, MYSQLI_ASSOC);
+}
+
+// Fa que l'usuari gestioni el club $id_club (0 = no en gestiona cap).
+// Cada club té un sol gestor: si en tenia un altre, deixa de ser-ho.
+// El gestor passa a ser membre del club que gestiona.
+function Set_ClubManager($id_usuari, $id_club)
+{
+  global $conn;
+
+  // 1. L'usuari deixa de gestionar el club que tenia (només en pot gestionar un)
+  $stmt = mysqli_prepare($conn, "UPDATE club SET id_admin = NULL WHERE id_admin = ?");
+  mysqli_stmt_bind_param($stmt, "i", $id_usuari);
+  $ok = mysqli_stmt_execute($stmt);
+  mysqli_stmt_close($stmt);
+  if (!$ok || $id_club === 0) {
+    return $ok;
+  }
+
+  // 2. Passa a ser el gestor del club nou
+  $stmt = mysqli_prepare($conn, "UPDATE club SET id_admin = ? WHERE id_club = ?");
+  mysqli_stmt_bind_param($stmt, "ii", $id_usuari, $id_club);
+  $ok = mysqli_stmt_execute($stmt);
+  mysqli_stmt_close($stmt);
+  if (!$ok) {
+    return false;
+  }
+
+  // 3. I a ser-ne membre
+  $stmt = mysqli_prepare($conn, "UPDATE usuari SET id_club = ? WHERE id_usuari = ?");
+  mysqli_stmt_bind_param($stmt, "ii", $id_club, $id_usuari);
+  $ok = mysqli_stmt_execute($stmt);
+  mysqli_stmt_close($stmt);
+  return $ok;
+}
+
+// Crea un club nou (sense gestor: s'assigna després des de la llista d'usuaris)
+function New_Club($nom, $ciutat)
+{
+  global $conn;
+  $stmt = mysqli_prepare($conn, "INSERT INTO club (nom, ciutat) VALUES (?, ?)");
+  mysqli_stmt_bind_param($stmt, "ss", $nom, $ciutat);
+  $ok = mysqli_stmt_execute($stmt);
+  mysqli_stmt_close($stmt);
+  return $ok;
+}

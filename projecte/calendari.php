@@ -6,8 +6,6 @@ $any = isset($_GET['any']) ? (int) $_GET['any'] : (int) date('Y');
 if ($any < 2000 || $any > 2100)
     $any = (int) date('Y');
 if (isset($_SESSION['user'])) {
-    $user = get_UserInfo($_SESSION['user']);
-    $username = $user['username'];
     // Ids de les competicions on l'usuari ja està inscrit
     $inscripcions_ids = Get_InscripcioIdsFromUser($_SESSION['user']);
 } else {
@@ -33,31 +31,7 @@ if (isset($_SESSION['user'])) {
 <body>
 
     <!-- CAPÇALERA -->
-    <header id="header">
-        <h1><a href="index.php"><img src="images/logo.jfif" alt="AthNet"></a></h1>
-        <nav class="links" aria-label="Navegació principal">
-            <ul>
-                <li><a href="index.php">Inici</a></li>
-                <li><a href="xarxa.php">Xarxa</a></li>
-                <li><a href="calendari.php" class="active">Calendari</a></li>
-                <li><a href="resultats.php">Resultats</a></li>
-                <li><a href="classificacio.php">Classificació</a></li>
-                <?php if (Is_Admin()): ?><li><a href="admin.php">Admin</a></li><?php endif; ?>
-                <?php if (Is_ClubAdmin()): ?><li><a href="admin_club.php">Club</a></li><?php endif; ?>
-            </ul>
-        </nav>
-        <nav class="main" aria-label="Compte">
-            <ul>
-                <?php
-                if (isset($_SESSION['user'])) {
-                    echo "<li><a href='profile.php'>$username</a></li>";
-                } else {
-                    echo "<li><a href='profile.php'>Perfil</a></li>";
-                }
-                ?>
-            </ul>
-        </nav>
-    </header>
+    <?php include("includes/header.php"); ?>
 
     <div id="wrapper">
 

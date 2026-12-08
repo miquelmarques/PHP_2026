@@ -15,8 +15,6 @@ if (!$competicio) {
     exit;
 }
 
-$user = get_UserInfo($_SESSION['user']);
-$username = $user['username'];
 $id_usuari = (int) $_SESSION['user'];
 $passada = strtotime($competicio['data']) < time();
 $error = null;
@@ -71,25 +69,7 @@ $any = date('Y', strtotime($competicio['data']));
 
 <body>
 
-    <header id="header">
-        <h1><a href="index.php"><img src="images/logo.jfif" alt="AthNet"></a></h1>
-        <nav class="links" aria-label="Navegació principal">
-            <ul>
-                <li><a href="index.php">Inici</a></li>
-                <li><a href="xarxa.php">Xarxa</a></li>
-                <li><a href="calendari.php" class="active">Calendari</a></li>
-                <li><a href="resultats.php">Resultats</a></li>
-                <li><a href="classificacio.php">Classificació</a></li>
-                <?php if (Is_Admin()): ?><li><a href="admin.php">Admin</a></li><?php endif; ?>
-                <?php if (Is_ClubAdmin()): ?><li><a href="admin_club.php">Club</a></li><?php endif; ?>
-            </ul>
-        </nav>
-        <nav class="main" aria-label="Compte">
-            <ul>
-                <li><a href="profile.php"><?php echo $username ?></a></li>
-            </ul>
-        </nav>
-    </header>
+    <?php include("includes/header.php"); ?>
 
     <div id="wrapper">
         <main id="main">

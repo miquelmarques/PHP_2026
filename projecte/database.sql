@@ -214,3 +214,124 @@ CREATE TABLE segueix (
         FOREIGN KEY (id_seguit) REFERENCES usuari (id_usuari)
         ON DELETE CASCADE ON UPDATE CASCADE
 );
+
+
+-- =========================================================
+-- REGISTRES D'EXEMPLE
+-- Les disciplines (taula disciplina) ja s'insereixen més amunt.
+--
+-- Usuaris de prova (les contrasenyes es desen xifrades amb password_hash):
+--   usuari@test.com / 12345678   → usuari (atleta)
+--   admin@test.com  / admin123   → administrador
+--   club@test.com   / club1234   → administrador del club
+-- =========================================================
+
+-- 1 club
+INSERT INTO club (id_club, nom, ciutat) VALUES
+(1, 'Club Atlètic Vic', 'Vic');
+
+-- 3 usuaris, un per a cada rol
+INSERT INTO usuari (id_usuari, nom, cognoms, username, email, password, data_naixement, rol, id_club) VALUES
+(1, 'Marta', 'Puig Ferrer',  'marta.puig', 'usuari@test.com', '$2y$10$tJSrTAbHrfkLohj4ov8GY.hLbGwS91SP8DCC81i1sXlwoAs4ZWOsi', '1998-04-12', 'usuari', 1),
+(2, 'Jordi', 'Soler Vila',   'admin',      'admin@test.com',  '$2y$10$Y.Wp1asOqvrreE96iZXLUure/lXyOcw4Yvu.83iSZqmFvsbtt7KG2', '1985-09-30', 'admin',  NULL),
+(3, 'Núria', 'Camps Bosch',  'club.vic',   'club@test.com',   '$2y$10$DGDSS2a.AKhXR0Emy0Kja.Slm.bIGool0R/Nov/MZpUBGPeTxSLcG', '1990-01-22', 'usuari', 1);
+
+-- La tercera usuària administra el club (és el que li dona accés al panell del club)
+UPDATE club SET id_admin = 3 WHERE id_club = 1;
+
+-- 2 competicions del club: una ja disputada i una de futura.
+-- Les dates són relatives al dia que s'importa el fitxer, perquè l'exemple sempre funcioni.
+INSERT INTO competicio (id_competicio, nom, data, ubicacio, distancia_km, tipus, id_club) VALUES
+(1, 'Cursa Popular de Vic', NOW() - INTERVAL 7 DAY,  'Vic', 10.00, 'Ruta',  1),
+(2, 'Míting de Vic',        NOW() + INTERVAL 60 DAY, 'Vic', NULL,  'Pista', 1);
+
+-- 2 disciplines de competició: 10 km en ruta (id 21) i 100 m (id 2)
+INSERT INTO competicio_disciplina (id_competicio, id_disciplina) VALUES
+(1, 21),
+(2, 2);
+
+-- 1 inscripció a la cursa ja disputada
+INSERT INTO inscripcio (id_usuari, id_competicio, data_inscripcio) VALUES
+(1, 1, NOW() - INTERVAL 20 DAY);
+
+-- 1 activitat: la Marta va fer els 10 km en 45 minuts (2700 segons)
+INSERT INTO activitat (id_usuari, id_competicio, id_disciplina, durada) VALUES
+(1, 1, 21, 2700.00);
+
+-- =========================================================
+-- MÉS USUARIS I RESULTATS D'EXEMPLE
+-- 10 usuaris (1 administrador, 2 administradors de club i 7 atletes),
+-- cadascun amb 3 proves disputades. Contrasenya de tots 10: athnet123
+--   admin2@test.com                      → administrador
+--   club2@test.com, club3@test.com       → administradors de club
+--   atleta1@test.com ... atleta7@test.com → atletes
+-- =========================================================
+
+INSERT INTO club (id_club, nom, ciutat) VALUES
+(2, 'Club Atletisme Tarragona', 'Tarragona'),
+(3, 'Centre Atlètic Laietània', 'Mataró');
+
+INSERT INTO usuari (id_usuari, nom, cognoms, username, email, password, data_naixement, rol, id_club) VALUES
+(4, 'Pere', 'Roca Mas', 'pere.roca', 'admin2@test.com', '$2y$10$cFMWj4l5x0ZKR2a568.T8OgNRJBNcWyblnc28miPKDd/DFw0xUL3e', '1982-03-14', 'admin', NULL),
+(5, 'Laia', 'Ferrer Pons', 'laia.ferrer', 'club2@test.com', '$2y$10$cFMWj4l5x0ZKR2a568.T8OgNRJBNcWyblnc28miPKDd/DFw0xUL3e', '1991-07-02', 'usuari', 2),
+(6, 'Marc', 'Vidal Serra', 'marc.vidal', 'club3@test.com', '$2y$10$cFMWj4l5x0ZKR2a568.T8OgNRJBNcWyblnc28miPKDd/DFw0xUL3e', '1987-11-19', 'usuari', 3),
+(7, 'Anna', 'Coll Riera', 'anna.coll', 'atleta1@test.com', '$2y$10$cFMWj4l5x0ZKR2a568.T8OgNRJBNcWyblnc28miPKDd/DFw0xUL3e', '1999-05-08', 'usuari', 1),
+(8, 'Pau', 'Grau Font', 'pau.grau', 'atleta2@test.com', '$2y$10$cFMWj4l5x0ZKR2a568.T8OgNRJBNcWyblnc28miPKDd/DFw0xUL3e', '2001-01-27', 'usuari', 2),
+(9, 'Júlia', 'Sala Bosch', 'julia.sala', 'atleta3@test.com', '$2y$10$cFMWj4l5x0ZKR2a568.T8OgNRJBNcWyblnc28miPKDd/DFw0xUL3e', '1995-09-15', 'usuari', 2),
+(10, 'Arnau', 'Mir Casals', 'arnau.mir', 'atleta4@test.com', '$2y$10$cFMWj4l5x0ZKR2a568.T8OgNRJBNcWyblnc28miPKDd/DFw0xUL3e', '1993-12-04', 'usuari', 3),
+(11, 'Clara', 'Vives Oller', 'clara.vives', 'atleta5@test.com', '$2y$10$cFMWj4l5x0ZKR2a568.T8OgNRJBNcWyblnc28miPKDd/DFw0xUL3e', '2003-06-21', 'usuari', 3),
+(12, 'Oriol', 'Pla Duran', 'oriol.pla', 'atleta6@test.com', '$2y$10$cFMWj4l5x0ZKR2a568.T8OgNRJBNcWyblnc28miPKDd/DFw0xUL3e', '1989-02-11', 'usuari', NULL),
+(13, 'Berta', 'Soler Gil', 'berta.soler', 'atleta7@test.com', '$2y$10$cFMWj4l5x0ZKR2a568.T8OgNRJBNcWyblnc28miPKDd/DFw0xUL3e', '1997-10-30', 'usuari', 1);
+
+-- Administradors dels dos clubs nous
+UPDATE club SET id_admin = 5 WHERE id_club = 2;
+UPDATE club SET id_admin = 6 WHERE id_club = 3;
+
+-- 4 competicions disputades més (la número 1 ja existeix)
+INSERT INTO competicio (id_competicio, nom, data, ubicacio, distancia_km, tipus, id_club) VALUES
+(3, 'Míting de Tarragona',  NOW() - INTERVAL 14 DAY, 'Tarragona', NULL,  'Pista', 2),
+(4, 'Cros de Mataró',       NOW() - INTERVAL 21 DAY, 'Mataró',    6.00,  'Cros',  3),
+(5, 'Mitja Marató de Reus', NOW() - INTERVAL 28 DAY, 'Reus',      21.10, 'Ruta',  2),
+(6, 'Trail del Montseny',   NOW() - INTERVAL 35 DAY, 'Viladrau',  21.00, 'Trail', 3);
+
+INSERT INTO competicio_disciplina (id_competicio, id_disciplina) VALUES
+(3, 2), (3, 35), (3, 37),
+(4, 26),
+(5, 23),
+(6, 30);
+
+-- Inscripcions: 3 per usuari
+INSERT INTO inscripcio (id_usuari, id_competicio, data_inscripcio) VALUES
+(4, 1, NOW() - INTERVAL 45 DAY), (4, 3, NOW() - INTERVAL 45 DAY), (4, 4, NOW() - INTERVAL 45 DAY),
+(5, 5, NOW() - INTERVAL 45 DAY), (5, 6, NOW() - INTERVAL 45 DAY), (5, 1, NOW() - INTERVAL 45 DAY),
+(6, 3, NOW() - INTERVAL 45 DAY), (6, 4, NOW() - INTERVAL 45 DAY), (6, 5, NOW() - INTERVAL 45 DAY),
+(7, 6, NOW() - INTERVAL 45 DAY), (7, 1, NOW() - INTERVAL 45 DAY), (7, 3, NOW() - INTERVAL 45 DAY),
+(8, 4, NOW() - INTERVAL 45 DAY), (8, 5, NOW() - INTERVAL 45 DAY), (8, 6, NOW() - INTERVAL 45 DAY),
+(9, 1, NOW() - INTERVAL 45 DAY), (9, 3, NOW() - INTERVAL 45 DAY), (9, 4, NOW() - INTERVAL 45 DAY),
+(10, 5, NOW() - INTERVAL 45 DAY), (10, 6, NOW() - INTERVAL 45 DAY), (10, 1, NOW() - INTERVAL 45 DAY),
+(11, 3, NOW() - INTERVAL 45 DAY), (11, 4, NOW() - INTERVAL 45 DAY), (11, 5, NOW() - INTERVAL 45 DAY),
+(12, 6, NOW() - INTERVAL 45 DAY), (12, 1, NOW() - INTERVAL 45 DAY), (12, 3, NOW() - INTERVAL 45 DAY),
+(13, 4, NOW() - INTERVAL 45 DAY), (13, 5, NOW() - INTERVAL 45 DAY), (13, 6, NOW() - INTERVAL 45 DAY);
+
+-- Activitats: 3 per usuari. durada en segons (curses) o marca en metres (salts i llançaments)
+INSERT INTO activitat (id_usuari, id_competicio, id_disciplina, durada, marca) VALUES
+-- Pere Roca Mas
+(4, 1, 21, 2890.00, NULL), (4, 3, 37, NULL, 10.45), (4, 4, 26, 1580.00, NULL),
+-- Laia Ferrer Pons
+(5, 5, 23, 5940.00, NULL), (5, 6, 30, 7860.00, NULL), (5, 1, 21, 2615.00, NULL),
+-- Marc Vidal Serra
+(6, 3, 2, 11.92, NULL), (6, 4, 26, 1395.00, NULL), (6, 5, 23, 5310.00, NULL),
+-- Anna Coll Riera
+(7, 6, 30, 8125.00, NULL), (7, 1, 21, 2540.00, NULL), (7, 3, 35, NULL, 5.38),
+-- Pau Grau Font
+(8, 4, 26, 1322.00, NULL), (8, 5, 23, 5080.00, NULL), (8, 6, 30, 7215.00, NULL),
+-- Júlia Sala Bosch
+(9, 1, 21, 2475.00, NULL), (9, 3, 35, NULL, 5.71), (9, 4, 26, 1448.00, NULL),
+-- Arnau Mir Casals
+(10, 5, 23, 5525.00, NULL), (10, 6, 30, 7540.00, NULL), (10, 1, 21, 2368.00, NULL),
+-- Clara Vives Oller
+(11, 3, 2, 12.85, NULL), (11, 4, 26, 1510.00, NULL), (11, 5, 23, 6180.00, NULL),
+-- Oriol Pla Duran
+(12, 6, 30, 6985.00, NULL), (12, 1, 21, 2298.00, NULL), (12, 3, 37, NULL, 12.80),
+-- Berta Soler Gil
+(13, 4, 26, 1475.00, NULL), (13, 5, 23, 5765.00, NULL), (13, 6, 30, 8440.00, NULL);

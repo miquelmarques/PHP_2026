@@ -1,5 +1,5 @@
 <?php
-include_once("includes/header.php");
+include_once("includes/control_acces.php");
 include_once("config/config.php");
 include_once("includes/camps_disciplines_competicio.php");
 
@@ -20,10 +20,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($accio === 'afegir_competicio')    $error = afegir_competicio($pagina, $tipus_valids);
     if ($accio === 'modificar_competicio') $error = modificar_competicio($pagina, $tipus_valids);
     if ($accio === 'eliminar_competicio')  $error = eliminar_competicio($pagina);
+    if ($accio === 'desar_permisos')       $error = desar_permisos($pagina, (int) $_SESSION['user']);
+    if ($accio === 'afegir_club')          $error = afegir_club($pagina);
 }
 
 // Missatge d'èxit després d'una acció (?ok=... a l'adreça)
 $missatge = missatge_ok();
+
+// Llista d'usuaris (filtrada pel cercador) i xifres del resum
+$cerca = trim($_GET['cerca'] ?? '');
+$usuaris = Search_Users($cerca);
+$resum = Get_AdminSummary();
+$clubs = Get_ClubsWithAdmin();
 
 $competicions = Get_AllCompetitions();
 $editar = null;
@@ -57,25 +65,7 @@ if ($editar) {
 <body>
 
     <!-- CAPÇALERA -->
-    <header id="header">
-        <h1><a href="index.php"><img src="images/logo.jfif" alt="AthNet"></a></h1>
-        <nav class="links" aria-label="Navegació principal">
-            <ul>
-                <li><a href="index.php">Inici</a></li>
-                <li><a href="xarxa.php">Xarxa</a></li>
-                <li><a href="calendari.php">Calendari</a></li>
-                <li><a href="resultats.php">Resultats</a></li>
-                <li><a href="classificacio.php">Classificació</a></li>
-                <li><a href="admin.php" class="active">Admin</a></li>
-                <?php if (Is_ClubAdmin()): ?><li><a href="admin_club.php">Club</a></li><?php endif; ?>
-            </ul>
-        </nav>
-        <nav class="main" aria-label="Compte">
-            <ul>
-                <li><a href="profile.php">Perfil</a></li>
-            </ul>
-        </nav>
-    </header>
+    <?php include("includes/header.php"); ?>
 
     <div id="wrapper">
 
@@ -92,6 +82,7 @@ if ($editar) {
                 <a href="#usuaris" class="button small primary">Usuaris</a>
                 <a href="#competicions" class="button small">Competicions</a>
                 <a href="#nova-competicio" class="button small">Afegir competició</a>
+                <a href="#nou-club" class="button small">Afegir club</a>
             </nav>
 
             <?php if ($missatge): ?>
@@ -99,23 +90,30 @@ if ($editar) {
             <?php endif; ?>
             <?php mostrar_errors($error); ?>
 
-            <!-- ===== USUARIS: canvi de rol ===== -->
+            <!-- ===== USUARIS: cerca i canvi de rol ===== -->
             <article class="post" id="usuaris">
                 <header>
                     <div class="title">
                         <h2>Usuaris</h2>
-                        <p>Canvia el rol de cada compte</p>
+                        <?php if ($cerca === ''): ?>
+                        <p>Cerca comptes i canvia'n el rol o el club que gestionen</p>
+                        <?php else: ?>
+                        <p><?= count($usuaris) ?> resultats per «<?= h($cerca) ?>»</p>
+                        <?php endif; ?>
                     </div>
                     <div class="meta">
-                        <span class="published">128 usuaris</span>
-                        <span class="author"><span class="name">Administradors <b>3</b></span></span>
+                        <span class="published"><?= (int) $resum['usuaris'] ?> usuaris</span>
+                        <span class="author"><span class="name">Administradors <b><?= (int) $resum['administradors'] ?></b></span></span>
                     </div>
                 </header>
 
                 <form method="get" action="admin.php#usuaris" class="admin-search">
                     <label for="cerca" class="visually-hidden">Cerca usuaris</label>
-                    <input type="text" id="cerca" name="cerca" placeholder="Cerca per nom, usuari o correu">
+                    <input type="text" id="cerca" name="cerca" placeholder="Cerca per nom, usuari o correu" maxlength="100" value="<?= h($cerca) ?>">
                     <button type="submit" class="button small">Cercar</button>
+                    <?php if ($cerca !== ''): ?>
+                    <a href="admin.php#usuaris" class="button small">Netejar</a>
+                    <?php endif; ?>
                 </form>
 
                 <div class="table-wrap">
@@ -123,113 +121,66 @@ if ($editar) {
                         <thead>
                             <tr>
                                 <th>Atleta</th>
-                                <th class="hide-sm">Correu</th>
                                 <th class="hide-md">Club</th>
                                 <th class="hide-sm">Rol actual</th>
-                                <th>Nou rol</th>
+                                <th>Permisos</th>
                             </tr>
                         </thead>
                         <tbody>
+                            <?php if (!$usuaris): ?>
+                            <tr><td colspan="4">Cap usuari coincideix amb la cerca.</td></tr>
+                            <?php endif; ?>
+                            <?php foreach ($usuaris as $u):
+                                $id_fila = (int) $u['id_usuari'];
+                                $es_admin = $u['rol'] === 'admin';
+                                $nom_complet = $u['nom'] . ' ' . $u['cognoms']; ?>
                             <tr>
                                 <td>
                                     <div class="athlete">
-                                        <span class="avatar" aria-hidden="true">MG</span>
+                                        <span class="avatar" aria-hidden="true"><?= h(inicials($u['nom'], $u['cognoms'])) ?></span>
                                         <div>
-                                            <a href="perfil_usuari.php">Marc García</a>
-                                            <span class="sub">@marc.garcia</span>
+                                            <a href="perfil_usuari.php?id=<?= $id_fila ?>"><?= h($nom_complet) ?></a>
+                                            <span class="sub">@<?= h($u['username']) ?></span>
+                                            <span class="sub"><?= h($u['email']) ?></span>
                                         </div>
                                     </div>
                                 </td>
-                                <td class="hide-sm">marc@athnet.cat</td>
-                                <td class="hide-md">Club Atletisme Tarragona</td>
-                                <td class="hide-sm"><span class="tag role-admin">Admin</span></td>
+                                <td class="hide-md">
+                                    <?= h($u['nom_club'] ?? '—') ?>
+                                    <?php if ($u['club_que_gestiona']): ?><span class="sub">Gestor de club</span><?php endif; ?>
+                                </td>
+                                <td class="hide-sm">
+                                    <span class="tag <?= $es_admin ? 'role-admin' : 'role-user' ?>"><?= $es_admin ? 'Admin' : 'Usuari' ?></span>
+                                </td>
                                 <td>
-                                    <form method="post" action="admin.php#usuaris" class="role-form">
-                                        <input type="hidden" name="accio" value="canviar_rol">
-                                        <input type="hidden" name="id_usuari" value="1">
-                                        <select name="rol" aria-label="Nou rol de Marc García">
-                                            <option value="usuari">Usuari</option>
-                                            <option value="admin" selected>Admin</option>
+                                    <form method="post" action="admin.php" class="role-form permisos-form">
+                                        <input type="hidden" name="accio" value="desar_permisos">
+                                        <input type="hidden" name="id_usuari" value="<?= $id_fila ?>">
+
+                                        <?php if ($id_fila === (int) $_SESSION['user']): ?>
+                                        <span class="sub">Ets tu: el teu rol no es pot canviar</span>
+                                        <?php else: ?>
+                                        <select name="rol" aria-label="Rol de <?= h($nom_complet) ?>">
+                                            <option value="usuari"<?= $es_admin ? '' : ' selected' ?>>Usuari</option>
+                                            <option value="admin"<?= $es_admin ? ' selected' : '' ?>>Admin</option>
                                         </select>
+                                        <?php endif; ?>
+
+                                        <select name="club_gestionat" aria-label="Club que gestiona <?= h($nom_complet) ?>">
+                                            <option value="0">No gestiona cap club</option>
+                                            <?php foreach ($clubs as $club):
+                                                $el_gestiona = (int) $club['id_admin'] === $id_fila; ?>
+                                            <option value="<?= (int) $club['id_club'] ?>"<?= $el_gestiona ? ' selected' : '' ?>>
+                                                <?= h($club['nom']) ?><?php if ($club['id_admin'] && !$el_gestiona): ?> (ara: <?= h($club['gestor_nom'] . ' ' . $club['gestor_cognoms']) ?>)<?php endif; ?>
+                                            </option>
+                                            <?php endforeach; ?>
+                                        </select>
+
                                         <button type="submit" class="button small">Desar</button>
                                     </form>
                                 </td>
                             </tr>
-                            <tr>
-                                <td>
-                                    <div class="athlete">
-                                        <span class="avatar" aria-hidden="true">AS</span>
-                                        <div>
-                                            <a href="perfil_usuari.php">Anna Serra</a>
-                                            <span class="sub">@anna.serra</span>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="hide-sm">anna@athnet.cat</td>
-                                <td class="hide-md">CA Girona</td>
-                                <td class="hide-sm"><span class="tag role-admin">Admin</span></td>
-                                <td>
-                                    <form method="post" action="admin.php#usuaris" class="role-form">
-                                        <input type="hidden" name="accio" value="canviar_rol">
-                                        <input type="hidden" name="id_usuari" value="2">
-                                        <select name="rol" aria-label="Nou rol d'Anna Serra">
-                                            <option value="usuari">Usuari</option>
-                                            <option value="admin" selected>Admin</option>
-                                        </select>
-                                        <button type="submit" class="button small">Desar</button>
-                                    </form>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td>
-                                    <div class="athlete">
-                                        <span class="avatar" aria-hidden="true">JR</span>
-                                        <div>
-                                            <a href="perfil_usuari.php">Joan Roca</a>
-                                            <span class="sub">@joan.roca</span>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="hide-sm">joan@athnet.cat</td>
-                                <td class="hide-md">Run Club Reus</td>
-                                <td class="hide-sm"><span class="tag role-user">Usuari</span></td>
-                                <td>
-                                    <form method="post" action="admin.php#usuaris" class="role-form">
-                                        <input type="hidden" name="accio" value="canviar_rol">
-                                        <input type="hidden" name="id_usuari" value="3">
-                                        <select name="rol" aria-label="Nou rol de Joan Roca">
-                                            <option value="usuari" selected>Usuari</option>
-                                            <option value="admin">Admin</option>
-                                        </select>
-                                        <button type="submit" class="button small">Desar</button>
-                                    </form>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td>
-                                    <div class="athlete">
-                                        <span class="avatar" aria-hidden="true">LP</span>
-                                        <div>
-                                            <a href="perfil_usuari.php">Laia Puig</a>
-                                            <span class="sub">@laia.puig</span>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="hide-sm">laia@athnet.cat</td>
-                                <td class="hide-md">—</td>
-                                <td class="hide-sm"><span class="tag role-user">Usuari</span></td>
-                                <td>
-                                    <form method="post" action="admin.php#usuaris" class="role-form">
-                                        <input type="hidden" name="accio" value="canviar_rol">
-                                        <input type="hidden" name="id_usuari" value="4">
-                                        <select name="rol" aria-label="Nou rol de Laia Puig">
-                                            <option value="usuari" selected>Usuari</option>
-                                            <option value="admin">Admin</option>
-                                        </select>
-                                        <button type="submit" class="button small">Desar</button>
-                                    </form>
-                                </td>
-                            </tr>
+                            <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
@@ -278,7 +229,7 @@ if ($editar) {
                                 <td class="num">
                                     <div class="row-actions">
                                         <a href="admin.php?editar=<?= $id ?>#editar-competicio" class="button small<?= $actiu ? ' primary' : '' ?>"><?= $actiu ? 'Editant' : 'Editar' ?></a>
-                                        <form method="post" action="admin.php#competicions"
+                                        <form method="post" action="admin.php"
                                             onsubmit="return confirm('Segur que vols eliminar aquesta competició?')">
                                             <input type="hidden" name="accio" value="eliminar_competicio">
                                             <input type="hidden" name="id_competicio" value="<?= $id ?>">
@@ -306,7 +257,7 @@ if ($editar) {
                     </div>
                 </header>
 
-                <form method="post" action="admin.php?editar=<?= (int) $editar['id_competicio'] ?>#editar-competicio">
+                <form method="post" action="admin.php?editar=<?= (int) $editar['id_competicio'] ?>">
                     <input type="hidden" name="accio" value="modificar_competicio">
                     <input type="hidden" name="id_competicio" value="<?= (int) $editar['id_competicio'] ?>">
                     <div class="fields">
@@ -354,7 +305,7 @@ if ($editar) {
                     </div>
                 </header>
 
-                <form method="post" action="admin.php#nova-competicio">
+                <form method="post" action="admin.php">
                     <input type="hidden" name="accio" value="afegir_competicio">
                     <div class="fields">
                         <div class="field full">
@@ -391,6 +342,33 @@ if ($editar) {
                 </form>
             </article>
 
+            <!-- ===== AFEGIR CLUB ===== -->
+            <article class="post" id="nou-club">
+                <header>
+                    <div class="title">
+                        <h2>Afegir club</h2>
+                        <p>Dona d'alta un club nou</p>
+                    </div>
+                </header>
+
+                <form method="post" action="admin.php">
+                    <input type="hidden" name="accio" value="afegir_club">
+                    <div class="fields">
+                        <div class="field">
+                            <label for="nom-club">Nom del club</label>
+                            <input type="text" id="nom-club" name="nom_club" maxlength="100" placeholder="p. ex. Club Atlètic Reus" value="<?= h($_POST['nom_club'] ?? '') ?>" required>
+                        </div>
+                        <div class="field">
+                            <label for="ciutat-club">Ciutat</label>
+                            <input type="text" id="ciutat-club" name="ciutat_club" maxlength="100" placeholder="p. ex. Reus" value="<?= h($_POST['ciutat_club'] ?? '') ?>">
+                        </div>
+                    </div>
+
+                    <div class="actions">
+                        <button type="submit" class="button primary">Crear club</button>
+                    </div>
+                </form>
+            </article>
         </main>
 
         <!-- BARRA LATERAL -->
@@ -410,11 +388,15 @@ if ($editar) {
                 <dl class="datalist">
                     <div>
                         <dt>Usuaris</dt>
-                        <dd>128</dd>
+                        <dd><?= (int) $resum['usuaris'] ?></dd>
                     </div>
                     <div>
                         <dt>Administradors</dt>
-                        <dd>3</dd>
+                        <dd><?= (int) $resum['administradors'] ?></dd>
+                    </div>
+                    <div>
+                        <dt>Clubs</dt>
+                        <dd><?= (int) $resum['clubs'] ?></dd>
                     </div>
                     <div>
                         <dt>Competicions</dt>
@@ -422,7 +404,7 @@ if ($editar) {
                     </div>
                     <div>
                         <dt>Inscripcions</dt>
-                        <dd>412</dd>
+                        <dd><?= (int) $resum['inscripcions'] ?></dd>
                     </div>
                 </dl>
             </section>

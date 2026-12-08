@@ -55,10 +55,6 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
-body.auth {
-    padding-top: 0;
-}
-
 h1, h2, h3, h4 {
     margin: 0 0 1rem;
     color: var(--navy);
@@ -297,6 +293,42 @@ button[type="submit"]:hover {
     color: #ffffff;
 }
 
+/* Nom de l'aplicació (sense sessió iniciada) */
+#header .main .app-nom {
+    align-items: center;
+    padding: 0 1.25rem;
+    color: var(--orange-ink);
+    font-family: var(--font-head);
+    font-size: 0.75rem;
+    font-weight: 900;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+}
+
+/* Usuari connectat: nom a dalt, correu i rol a sota */
+#header .main a.compte {
+    flex-direction: column;
+    justify-content: center;
+    line-height: 1.35;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.compte-nom {
+    font-size: 0.8rem;
+    font-weight: 800;
+}
+
+.compte-detall {
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+#header .main a.compte:hover .compte-detall {
+    color: #ffffff;
+}
+
 /* ===== 5. ESTRUCTURA: #wrapper > #main + #sidebar ===== */
 #wrapper {
     display: flex;
@@ -309,7 +341,7 @@ button[type="submit"]:hover {
 
 body.auth #wrapper {
     max-width: 68rem;
-    min-height: 100vh;
+    min-height: calc(100vh - var(--header-h));
     align-items: center;
 }
 
@@ -1409,6 +1441,18 @@ table.admin-table tr.editing {
     font-size: 0.95rem;
 }
 
+/* Rol i club que gestiona: un sota l'altre perquè la taula no s'eixampli */
+.permisos-form {
+    flex-direction: column;
+    align-items: stretch;
+    width: 14rem;
+}
+
+.permisos-form select {
+    width: 100%;
+    min-width: 0;
+}
+
 /* Botons Editar / Eliminar de cada competició */
 .row-actions {
     display: flex;
@@ -1502,6 +1546,11 @@ table.admin-table tr.editing {
 
     #header .main a {
         padding: 0 0.85rem;
+    }
+
+    /* Al mòbil no hi cap el correu: queda el nom i el rol */
+    .compte-email {
+        display: none;
     }
 
     .post > header {

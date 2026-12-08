@@ -48,6 +48,9 @@ $missatges_error = [
     'sense_resultats'         => "Aquesta prova encara no té cap resultat registrat.",
     'ja_el_segueixes'         => "Ja segueixes aquest usuari.",
 
+    'club_repetit'            => "Ja existeix un club amb el nom «{valor}».",
+    'rol_propi'               => "No pots canviar el teu propi rol.",
+
     // --- Membres d'un club ---
     'membre_no_existeix'      => "No existeix cap usuari amb el nom d'usuari «{valor}».",
     'ja_es_membre'            => "@{valor} ja és membre del club.",
@@ -208,6 +211,9 @@ if (basename($fitxer_obert) !== 'error.php') {
     return;
 }
 
+// La capçalera necessita la sessió per saber si s'ha iniciat
+session_start();
+
 $codi = $_GET['codi'] ?? 'inesperat';
 // La pàgina només mostra els errors generals (no els dels formularis)
 if ($codi !== 'bd' && $codi !== 'no_desat') {
@@ -226,6 +232,9 @@ $missatge = missatge_error($codi);
 </head>
 
 <body class="auth">
+
+    <!-- CAPÇALERA -->
+    <?php include("includes/header.php"); ?>
 
     <div id="wrapper">
 

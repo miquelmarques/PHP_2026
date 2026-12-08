@@ -36,6 +36,9 @@ $compte_creat = isset($_GET['registrat']);
 
 <body class="auth">
 
+    <!-- CAPÇALERA -->
+    <?php include("includes/header.php"); ?>
+
     <div id="wrapper">
 
         <!-- FORMULARI -->

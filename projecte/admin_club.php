@@ -8,7 +8,7 @@
  * 4. Dades que mostra la pàgina.
  * Després ve l'HTML.
  */
-include_once("includes/header.php");
+include_once("includes/control_acces.php");
 include_once("config/config.php");
 include_once("includes/camps_disciplines_competicio.php");
 
@@ -24,7 +24,6 @@ if (!$club) {
     exit;
 }
 $id_club = (int) $club['id_club'];
-$username = $user['username'];
 $tipus_valids = Get_TipusCompeticio();
 
 
@@ -97,25 +96,7 @@ $tipus_nova = ($_POST['accio'] ?? '') === 'afegir_competicio' ? ($_POST['tipus']
 <body>
 
     <!-- CAPÇALERA -->
-    <header id="header">
-        <h1><a href="index.php"><img src="images/logo.jfif" alt="AthNet"></a></h1>
-        <nav class="links" aria-label="Navegació principal">
-            <ul>
-                <li><a href="index.php">Inici</a></li>
-                <li><a href="xarxa.php">Xarxa</a></li>
-                <li><a href="calendari.php">Calendari</a></li>
-                <li><a href="resultats.php">Resultats</a></li>
-                <li><a href="classificacio.php">Classificació</a></li>
-                <?php if (Is_Admin()): ?><li><a href="admin.php">Admin</a></li><?php endif; ?>
-                <li><a href="admin_club.php" class="active">Club</a></li>
-            </ul>
-        </nav>
-        <nav class="main" aria-label="Compte">
-            <ul>
-                <li><a href="profile.php"><?= h($username) ?></a></li>
-            </ul>
-        </nav>
-    </header>
+    <?php include("includes/header.php"); ?>
 
     <div id="wrapper">
 
@@ -151,7 +132,7 @@ $tipus_nova = ($_POST['accio'] ?? '') === 'afegir_competicio' ? ($_POST['tipus']
                     </div>
                 </header>
 
-                <form method="post" action="admin_club.php#membres" class="admin-search">
+                <form method="post" action="admin_club.php" class="admin-search">
                     <input type="hidden" name="accio" value="afegir_membre">
                     <label for="nou-membre" class="visually-hidden">Nom d'usuari del nou membre</label>
                     <input type="text" id="nou-membre" name="username" placeholder="Nom d'usuari (sense @)" required>
@@ -193,7 +174,7 @@ $tipus_nova = ($_POST['accio'] ?? '') === 'afegir_competicio' ? ($_POST['tipus']
                                     <?php if ($es_admin): ?>
                                     <span class="tag role-admin">Administrador</span>
                                     <?php else: ?>
-                                    <form method="post" action="admin_club.php#membres"
+                                    <form method="post" action="admin_club.php"
                                         onsubmit="return confirm('Segur que vols treure @<?= h($m['username']) ?> del club?')">
                                         <input type="hidden" name="accio" value="treure_membre">
                                         <input type="hidden" name="id_usuari" value="<?= (int) $m['id_usuari'] ?>">
@@ -251,7 +232,7 @@ $tipus_nova = ($_POST['accio'] ?? '') === 'afegir_competicio' ? ($_POST['tipus']
                                 <td class="num">
                                     <div class="row-actions">
                                         <a href="admin_club.php?editar=<?= $id ?>#editar-competicio" class="button small<?= $actiu ? ' primary' : '' ?>"><?= $actiu ? 'Editant' : 'Editar' ?></a>
-                                        <form method="post" action="admin_club.php#competicions"
+                                        <form method="post" action="admin_club.php"
                                             onsubmit="return confirm('Segur que vols eliminar aquesta competició?')">
                                             <input type="hidden" name="accio" value="eliminar_competicio">
                                             <input type="hidden" name="id_competicio" value="<?= $id ?>">
@@ -276,7 +257,7 @@ $tipus_nova = ($_POST['accio'] ?? '') === 'afegir_competicio' ? ($_POST['tipus']
                     </div>
                 </header>
 
-                <form method="post" action="admin_club.php?editar=<?= (int) $editar['id_competicio'] ?>#editar-competicio">
+                <form method="post" action="admin_club.php?editar=<?= (int) $editar['id_competicio'] ?>">
                     <input type="hidden" name="accio" value="modificar_competicio">
                     <input type="hidden" name="id_competicio" value="<?= (int) $editar['id_competicio'] ?>">
                     <div class="fields">
@@ -324,7 +305,7 @@ $tipus_nova = ($_POST['accio'] ?? '') === 'afegir_competicio' ? ($_POST['tipus']
                     </div>
                 </header>
 
-                <form method="post" action="admin_club.php#nova-competicio">
+                <form method="post" action="admin_club.php">
                     <input type="hidden" name="accio" value="afegir_competicio">
                     <div class="fields">
                         <div class="field full">

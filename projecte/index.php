@@ -4,10 +4,6 @@ include_once("config/config.php");
 // Les 2 properes competicions del calendari
 $comp = Get_UpcomingCompetitions(2);
 $activitats = Get_ActivitiesRecentActivities();
-if(isset($_SESSION['user'])){
-    $user = get_UserInfo($_SESSION['user']);
-    $username = $user['username'];
-}
 
 ?>
 <!DOCTYPE html>
@@ -26,31 +22,7 @@ if(isset($_SESSION['user'])){
 <body>
 
     <!-- CAPÇALERA -->
-    <header id="header">
-        <h1><a href="index.php"><img src="images/logo.jfif" alt="AthNet"></a></h1>
-        <nav class="links" aria-label="Navegació principal">
-            <ul>
-                <li><a href="index.php" class="active">Inici</a></li>
-                <li><a href="xarxa.php">Xarxa</a></li>
-                <li><a href="calendari.php">Calendari</a></li>
-                <li><a href="resultats.php">Resultats</a></li>
-                <li><a href="classificacio.php">Classificació</a></li>
-                <?php if (Is_Admin()): ?><li><a href="admin.php">Admin</a></li><?php endif; ?>
-                <?php if (Is_ClubAdmin()): ?><li><a href="admin_club.php">Club</a></li><?php endif; ?>
-            </ul>
-        </nav>
-        <nav class="main" aria-label="Compte">
-            <ul>
-                <?php 
-                    if(isset($_SESSION['user'])){
-                    echo "<li><a href='profile.php'>$username</a></li>";
-                    } else {
-                        echo "<li><a href='profile.php'>Perfil</a></li>";
-                    }
-                    ?>                
-            </ul>
-        </nav>
-    </header>
+    <?php include("includes/header.php"); ?>
 
     <div id="wrapper">
 
