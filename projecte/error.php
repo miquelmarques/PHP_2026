@@ -44,6 +44,10 @@ $missatges_error = [
     'usuari_no_existeix'      => "No existeix cap usuari amb el correu «{valor}».",
     'contrasenya_incorrecta'  => "La contrasenya no és correcta.",
 
+    'usuari_no_trobat'        => "L'usuari que busques no existeix.",
+    'sense_resultats'         => "Aquesta prova encara no té cap resultat registrat.",
+    'ja_el_segueixes'         => "Ja segueixes aquest usuari.",
+
     // --- Membres d'un club ---
     'membre_no_existeix'      => "No existeix cap usuari amb el nom d'usuari «{valor}».",
     'ja_es_membre'            => "@{valor} ja és membre del club.",

@@ -181,7 +181,7 @@ $tipus_nova = ($_POST['accio'] ?? '') === 'afegir_competicio' ? ($_POST['tipus']
                                     <div class="athlete">
                                         <span class="avatar" aria-hidden="true"><?= h($inicials) ?></span>
                                         <div>
-                                            <a href="perfil_usuari.php"><?= h($m['nom'] . ' ' . $m['cognoms']) ?></a>
+                                            <a href="perfil_usuari.php?id=<?= (int) $m['id_usuari'] ?>"><?= h($m['nom'] . ' ' . $m['cognoms']) ?></a>
                                             <span class="sub">@<?= h($m['username']) ?></span>
                                         </div>
                                     </div>

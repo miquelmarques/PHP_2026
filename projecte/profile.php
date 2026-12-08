@@ -23,12 +23,12 @@ $data_reg = date('d/m/Y', strtotime($user['data_registre']));
 # Les 2 properes proves on l'usuari està inscrit
 $comp = Get_UpcomingCompetitionsFromUser($_SESSION['user'], 2);
 
-$km = get_SumaryActivitiesKm();
-$totalActivitats=get_SumaryActivities();
-$activitats = get_NewestActivites();
+$km = get_SumaryActivitiesKm($_SESSION['user']);
+$totalActivitats = get_SumaryActivities($_SESSION['user']);
+$activitats = get_NewestActivites($_SESSION['user']);
 
 # PB de la competició més recent: format "5K:17:34"
-$pb = get_PBActivitat();
+$pb = get_PBActivitat($_SESSION['user']);
 $pb_text = 'Sense marca';
 if ($pb) {
     $pb_text = $pb['disciplina'] . ': ' . Format_Temps($pb['durada']);

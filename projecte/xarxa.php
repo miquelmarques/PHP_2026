@@ -73,7 +73,7 @@ $activitats = Get_ActivitiesFromAllUsers($_SESSION['user']);
                     </div>
                     <div class="meta">
                         <span class="author">
-                            <span class="name"><b><?php echo htmlspecialchars($a['nom'] . ' ' . $a['cognoms']) ?></b>@<?php echo htmlspecialchars($a['username']) ?></span>
+                            <span class="name"><b><a href="perfil_usuari.php?id=<?php echo $a['id_usuari'] ?>"><?php echo htmlspecialchars($a['nom'] . ' ' . $a['cognoms']) ?></a></b>@<?php echo htmlspecialchars($a['username']) ?></span>
                             <span class="avatar" aria-hidden="true"><?php echo htmlspecialchars($inicials) ?></span>
                         </span>
                     </div>

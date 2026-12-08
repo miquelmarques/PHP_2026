@@ -308,3 +308,58 @@ function Remove_UserFromClub($id_usuari, $id_club) {
   mysqli_stmt_close($stmt);
   return $ok;
 }
+
+
+# ---------- Perfil públic i seguiment ----------
+
+// Inicials per a l'avatar: "Marc García" → "MG"
+function inicials($nom, $cognoms)
+{
+  return strtoupper(mb_substr($nom, 0, 1) . mb_substr($cognoms, 0, 1));
+}
+
+// L'usuari $id_seguidor segueix l'usuari $id_seguit?
+function Is_Following($id_seguidor, $id_seguit)
+{
+  global $conn;
+  $stmt = mysqli_prepare($conn, "SELECT 1 FROM segueix WHERE id_seguidor = ? AND id_seguit = ?");
+  mysqli_stmt_bind_param($stmt, "ii", $id_seguidor, $id_seguit);
+  mysqli_stmt_execute($stmt);
+  $result = mysqli_stmt_get_result($stmt);
+  $segueix = mysqli_num_rows($result) > 0;
+  mysqli_stmt_close($stmt);
+  return $segueix;
+}
+
+function Follow_User($id_seguidor, $id_seguit)
+{
+  global $conn;
+  $stmt = mysqli_prepare($conn, "INSERT INTO segueix (id_seguidor, id_seguit) VALUES (?, ?)");
+  mysqli_stmt_bind_param($stmt, "ii", $id_seguidor, $id_seguit);
+  $ok = mysqli_stmt_execute($stmt);
+  mysqli_stmt_close($stmt);
+  return $ok;
+}
+
+function Unfollow_User($id_seguidor, $id_seguit)
+{
+  global $conn;
+  $stmt = mysqli_prepare($conn, "DELETE FROM segueix WHERE id_seguidor = ? AND id_seguit = ?");
+  mysqli_stmt_bind_param($stmt, "ii", $id_seguidor, $id_seguit);
+  $ok = mysqli_stmt_execute($stmt);
+  mysqli_stmt_close($stmt);
+  return $ok;
+}
+
+// Quants usuaris segueixen aquest usuari?
+function Count_Followers($id_usuari)
+{
+  global $conn;
+  $stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS total FROM segueix WHERE id_seguit = ?");
+  mysqli_stmt_bind_param($stmt, "i", $id_usuari);
+  mysqli_stmt_execute($stmt);
+  $result = mysqli_stmt_get_result($stmt);
+  $fila = mysqli_fetch_assoc($result);
+  mysqli_stmt_close($stmt);
+  return (int) $fila['total'];
+}

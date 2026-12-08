@@ -171,7 +171,7 @@ function get_ActivitiesUser()
   mysqli_stmt_close($stmt);
   return $var;
 }
-function get_SumaryActivitiesKm()
+function get_SumaryActivitiesKm($id_usuari)
 {
   global $conn;
   # Km de les disciplines de temps (la distància la fixa la disciplina)
@@ -180,7 +180,7 @@ function get_SumaryActivitiesKm()
           JOIN disciplina d ON d.id_disciplina = a.id_disciplina
           WHERE a.id_usuari = ?";
   $stmt = mysqli_prepare($conn, $sql);
-  mysqli_stmt_bind_param($stmt, "i", $_SESSION['user']);
+  mysqli_stmt_bind_param($stmt, "i", $id_usuari);
   mysqli_stmt_execute($stmt);
   $result = mysqli_stmt_get_result($stmt);
   $row = mysqli_fetch_assoc($result);
@@ -188,19 +188,19 @@ function get_SumaryActivitiesKm()
   return (float) $row['total'];
 }
 
-function get_SumaryActivities()
+function get_SumaryActivities($id_usuari)
 {
   global $conn;
   $sql = "SELECT COUNT(*) AS total FROM activitat WHERE id_usuari = ?";
   $stmt = mysqli_prepare($conn, $sql);
-  mysqli_stmt_bind_param($stmt, "i", $_SESSION['user']);
+  mysqli_stmt_bind_param($stmt, "i", $id_usuari);
   mysqli_stmt_execute($stmt);
   $result = mysqli_stmt_get_result($stmt);
   $row = mysqli_fetch_assoc($result);
   mysqli_stmt_close($stmt);
   return (float) $row['total'];
 }
-function get_PBActivitat()
+function get_PBActivitat($id_usuari)
 {
   # PB de l'usuari: l'activitat de temps amb millor ritme (durada / distància de la disciplina)
   global $conn;
@@ -213,14 +213,14 @@ function get_PBActivitat()
           ORDER BY a.durada / d.distancia_km ASC
           LIMIT 1";
   $stmt = mysqli_prepare($conn, $sql);
-  mysqli_stmt_bind_param($stmt, "i", $_SESSION['user']);
+  mysqli_stmt_bind_param($stmt, "i", $id_usuari);
   mysqli_stmt_execute($stmt);
   $result = mysqli_stmt_get_result($stmt);
   $pb = mysqli_fetch_assoc($result);
   mysqli_stmt_close($stmt);
   return $pb ?: null;
 }
-function get_NewestActivites()
+function get_NewestActivites($id_usuari)
 {
   global $conn;
   $sql = "SELECT a.*, c.nom AS titol, c.data AS data,
@@ -229,9 +229,9 @@ function get_NewestActivites()
           JOIN competicio c ON c.id_competicio = a.id_competicio
           JOIN disciplina d ON d.id_disciplina = a.id_disciplina
           WHERE a.id_usuari = ?
-          ORDER BY c.data LIMIT 10";
+          ORDER BY c.data DESC LIMIT 10";
   $stmt = mysqli_prepare($conn, $sql);
-  mysqli_stmt_bind_param($stmt, "i", $_SESSION['user']);
+  mysqli_stmt_bind_param($stmt, "i", $id_usuari);
   mysqli_stmt_execute($stmt);
   $result = mysqli_stmt_get_result($stmt);
   $var = mysqli_fetch_all($result, MYSQLI_ASSOC);
@@ -271,7 +271,7 @@ function Get_ActivitiesFromAllUsers($user){
   global $conn;
   $sql = "SELECT a.id_activitat, c.nom AS titol, c.data AS data, a.durada, a.marca,
                d.nom AS disciplina, d.tipus_resultat, d.distancia_km AS distancia,
-               u.nom, u.cognoms, u.username
+               u.id_usuari, u.nom, u.cognoms, u.username
         FROM activitat a
         JOIN usuari u ON u.id_usuari = a.id_usuari
         JOIN competicio c ON c.id_competicio = a.id_competicio
